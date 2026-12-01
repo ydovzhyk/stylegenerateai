@@ -20,7 +20,7 @@ export const ASSISTANT_CONTENT = {
       'You are on the page for generating your own photos from suggested templates. I can tell you more in detail.',
     '/pricing': 'I can explain plans, credits, and what each option is for.',
     '/on-the-wall':
-      'You are on On the Wall — build a room view from wall photos, then preview art on it.',
+      'You are on On the Wall - build a room view from wall photos, then preview art on it.',
   },
   greetings: {
     named: 'Hi, {name}! We are glad to welcome you to our site!',
@@ -92,13 +92,13 @@ A reference photo is optional on Wallpaper, Tattoo, and Painting.`,
 If you tell me whether you mostly use Looks, Photo Lab, or both, I can help you pick a sensible starting point.
 
 Ask if any option on this page is unclear.`,
-    '/on-the-wall': `On the Wall builds a room view from your wall photos.
+    '/on-the-wall': `On the Wall builds a room view so you can imagine how artwork looks on the wall.
 
-1. Upload any combination of Left, Center, and Right wall photos.
-2. Confirm with Build room — missing sides are drawn schematically.
-3. Optionally upload artwork and drag it on the room preview.
+1. Upload one panorama photo (we fit it to the canvas), or up to three wall photos (Left / Center / Right) that we assemble.
+2. Build room.
+3. Optionally upload artwork and drag or resize it on the preview (visual only).
 
-Gallery pick and AI blend into room lighting come next. Ask if a step is unclear.`,
+Ask if a step is unclear.`,
   },
   title: 'AI assistant',
   hintsLabel: 'Hints',

@@ -1116,7 +1116,7 @@ export default function AnimatePreviewTester() {
                   src={resultPreview}
                   controls
                   playsInline
-                  className="h-full w-full object-cover"
+                  className="h-full w-full bg-black object-contain"
                 />
               ) : (
                 <div className="flex h-full items-center justify-center px-4 text-center">

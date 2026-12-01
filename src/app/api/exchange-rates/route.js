@@ -6,7 +6,7 @@ import {
   GEO_COUNTRY_COOKIE,
 } from '@/config/country-currency'
 
-export const revalidate = 21600 // 6h — enough for pricing hints
+export const revalidate = 21600 // 6h - enough for pricing hints
 
 function readCountry(request) {
   const fromHeader = normalizeCountryCode(

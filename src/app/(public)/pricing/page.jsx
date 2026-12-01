@@ -43,7 +43,7 @@ export default function PricingPage() {
         <ul className="mt-4 flex flex-col gap-2 text-sm leading-6 text-white/65">
           <li>
             Each run spends gen from your wallet. The cost depends on the tool,
-            export size, and options you pick — a Create Your Look Standard run
+            export size, and options you pick - a Create Your Look Standard run
             is several gen, and Premium, Print, or heavier modes cost more.
           </li>
           <li>
@@ -53,7 +53,7 @@ export default function PricingPage() {
           </li>
           <li>
             Guest and Registered get a free gen wallet with a monthly cap.
-            Basic and Pro are paid wallets — gen leave only when you generate.
+            Basic and Pro are paid wallets - gen leave only when you generate.
             Purchase checkout is coming soon; Contact is for business / custom
             packs.
           </li>

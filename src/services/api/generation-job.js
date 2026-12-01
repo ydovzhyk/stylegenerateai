@@ -65,6 +65,34 @@ export const axiosDiscardGenerationJob = async (jobId, visitorId) => {
   return data
 }
 
+export const axiosDownloadGenerationJob = async (
+  jobId,
+  { title, visitorId } = {},
+) => {
+  const params = {}
+  if (title) params.title = title
+  if (visitorId) params.visitorId = visitorId
+
+  const response = await instance.get(
+    `/generation-jobs/${encodeURIComponent(jobId)}/download`,
+    {
+      params,
+      responseType: 'blob',
+      timeout: 5 * 60 * 1000,
+    },
+  )
+
+  const blob = response.data
+  if (!blob || blob.size < 1) {
+    throw new Error('Download file is missing')
+  }
+
+  return {
+    blob,
+    contentType: String(response.headers['content-type'] || ''),
+  }
+}
+
 export const axiosExportGenerationJob = async (
   jobId,
   { photoQuality, fileFormat, title, visitorId } = {},

@@ -120,14 +120,14 @@ function endOfDayIso(dateStr) {
 
 function formatUsd(value) {
   if (value === null || value === undefined || Number.isNaN(Number(value))) {
-    return '—'
+    return '-'
   }
   return `$${Number(value).toFixed(4)}`
 }
 
 function formatTokens(value) {
   if (value === null || value === undefined || Number.isNaN(Number(value))) {
-    return '—'
+    return '-'
   }
   const numeric = Number(value)
   if (!numeric) return '0'
@@ -146,13 +146,13 @@ function formatActorLabel(actorType, plan) {
     return `Paid (${planKey})`
   }
   if (actor === 'user') return 'Registered (free)'
-  if (!actor && !planKey) return '—'
+  if (!actor && !planKey) return '-'
   return [actor || null, planKey || null].filter(Boolean).join(' · ')
 }
 
 function formatExportSizeLabel(photoQualityId) {
   const id = String(photoQualityId || '').trim().toLowerCase()
-  if (!id) return '—'
+  if (!id) return '-'
   if (id === 'standard') return 'Standard'
   if (id === 'premium') return 'Premium'
   if (id === 'print') return 'Print'
@@ -162,20 +162,20 @@ function formatExportSizeLabel(photoQualityId) {
 
 function formatApiQualityLabel(apiQuality) {
   const value = String(apiQuality || '').trim().toLowerCase()
-  if (!value) return '—'
+  if (!value) return '-'
   return value
 }
 
 function formatUserCode(row) {
   if (row.userId) return String(row.userId)
   if (row.visitorId) return String(row.visitorId)
-  return '—'
+  return '-'
 }
 
 function formatDateTime(value) {
-  if (!value) return '—'
+  if (!value) return '-'
   const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return '—'
+  if (Number.isNaN(d.getTime())) return '-'
   return d.toLocaleString()
 }
 
@@ -191,9 +191,9 @@ function toLocalDateKey(value) {
 }
 
 function formatDateDay(value) {
-  if (!value) return '—'
+  if (!value) return '-'
   const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return '—'
+  if (Number.isNaN(d.getTime())) return '-'
   return d.toLocaleDateString()
 }
 
@@ -219,11 +219,11 @@ function buildFilterOptions(entries, getValue, formatLabel = (v) => v) {
   const unique = new Map()
   for (const entry of entries) {
     const raw = getValue(entry)
-    const value = String(raw || '').trim() || '—'
+    const value = String(raw || '').trim() || '-'
     if (!unique.has(value)) {
       unique.set(value, {
         value,
-        label: formatLabel(value === '—' ? '' : value) || value,
+        label: formatLabel(value === '-' ? '' : value) || value,
       })
     }
   }
@@ -546,7 +546,7 @@ export default function CostReportPanel() {
       entries.map((row) => ({
         ...row,
         whenLabel: formatDateTime(row.createdAt),
-        whenDateKey: toLocalDateKey(row.createdAt) || '—',
+        whenDateKey: toLocalDateKey(row.createdAt) || '-',
         userCode: formatUserCode(row),
         actorLabel: formatActorLabel(row.actorType, row.plan),
         exportSizeLabel: formatExportSizeLabel(row.photoQualityId),
@@ -561,24 +561,24 @@ export default function CostReportPanel() {
         enrichedEntries,
         (row) => row.whenDateKey,
         (value) => {
-          if (!value || value === '—') return '—'
+          if (!value || value === '-') return '-'
           return formatDateDay(`${value}T12:00:00`)
         },
       ),
-      modeId: buildFilterOptions(enrichedEntries, (row) => row.modeId || '—'),
-      model: buildFilterOptions(enrichedEntries, (row) => row.model || '—'),
+      modeId: buildFilterOptions(enrichedEntries, (row) => row.modeId || '-'),
+      model: buildFilterOptions(enrichedEntries, (row) => row.model || '-'),
       userCode: buildFilterOptions(enrichedEntries, (row) => row.userCode),
       photoQualityId: buildFilterOptions(
         enrichedEntries,
-        (row) => row.photoQualityId || '—',
-        (value) => formatExportSizeLabel(value === '—' ? '' : value),
+        (row) => row.photoQualityId || '-',
+        (value) => formatExportSizeLabel(value === '-' ? '' : value),
       ),
       apiQuality: buildFilterOptions(
         enrichedEntries,
-        (row) => row.apiQuality || '—',
-        (value) => formatApiQualityLabel(value === '—' ? '' : value),
+        (row) => row.apiQuality || '-',
+        (value) => formatApiQualityLabel(value === '-' ? '' : value),
       ),
-      status: buildFilterOptions(enrichedEntries, (row) => row.status || '—'),
+      status: buildFilterOptions(enrichedEntries, (row) => row.status || '-'),
     }),
     [enrichedEntries],
   )
@@ -587,24 +587,24 @@ export default function CostReportPanel() {
     return enrichedEntries.filter((row) => {
       if (filters.when && row.whenDateKey !== filters.when) return false
       if (filters.modeId) {
-        const modeValue = row.modeId || '—'
+        const modeValue = row.modeId || '-'
         if (modeValue !== filters.modeId) return false
       }
       if (filters.model) {
-        const modelValue = row.model || '—'
+        const modelValue = row.model || '-'
         if (modelValue !== filters.model) return false
       }
       if (filters.userCode && row.userCode !== filters.userCode) return false
       if (filters.photoQualityId) {
-        const qualityValue = row.photoQualityId || '—'
+        const qualityValue = row.photoQualityId || '-'
         if (qualityValue !== filters.photoQualityId) return false
       }
       if (filters.apiQuality) {
-        const apiValue = row.apiQuality || '—'
+        const apiValue = row.apiQuality || '-'
         if (apiValue !== filters.apiQuality) return false
       }
       if (filters.status) {
-        const statusValue = row.status || '—'
+        const statusValue = row.status || '-'
         if (statusValue !== filters.status) return false
       }
       return true
@@ -1148,9 +1148,9 @@ export default function CostReportPanel() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Stat
             label="Succeeded"
-            value={summaryCounts.succeededCount ?? '—'}
+            value={summaryCounts.succeededCount ?? '-'}
           />
-          <Stat label="Failed" value={summaryCounts.failedCount ?? '—'} />
+          <Stat label="Failed" value={summaryCounts.failedCount ?? '-'} />
           <Stat
             label="Δ balance"
             value={formatUsd(report?.balanceDeltaUsd)}
@@ -1159,7 +1159,7 @@ export default function CostReportPanel() {
             label="Est. avg / success"
             value={
               hasActiveFilters
-                ? '—'
+                ? '-'
                 : formatUsd(report?.estimatedAvgCostUsd)
             }
           />
@@ -1326,15 +1326,15 @@ export default function CostReportPanel() {
                     </td>
                     <td
                       className="truncate px-3 py-2"
-                      title={row.modeId || '—'}
+                      title={row.modeId || '-'}
                     >
-                      {row.modeId || '—'}
+                      {row.modeId || '-'}
                     </td>
                     <td
                       className="truncate px-3 py-2"
-                      title={row.model || '—'}
+                      title={row.model || '-'}
                     >
-                      {row.model || '—'}
+                      {row.model || '-'}
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex flex-col gap-0.5">
@@ -1427,7 +1427,7 @@ export default function CostReportPanel() {
                         {formatUsd(row.balanceUsd)}
                       </td>
                       <td className="px-3 py-2 text-white/70">
-                        {row.note || '—'}
+                        {row.note || '-'}
                       </td>
                     </tr>
                   ))

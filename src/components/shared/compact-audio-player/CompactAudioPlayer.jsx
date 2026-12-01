@@ -10,7 +10,7 @@ function formatAudioTime(seconds) {
   return `${mins}:${String(secs).padStart(2, '0')}`
 }
 
-/** Compact h-10 music preview — matches Select / secondary Button height. */
+/** Compact h-10 music preview - matches Select / secondary Button height. */
 export default function CompactAudioPlayer({ src }) {
   const audioRef = useRef(null)
   const [isPlaying, setIsPlaying] = useState(false)

@@ -1,10 +1,10 @@
-# Async Generation Jobs — frontend pointer
+# Async Generation Jobs - frontend pointer
 
 Повна інструкція (чому, архітектура, покрокова реалізація, чеклист) лежить у **backend-репо**:
 
 → [`stylegenerateai-backend/instructions/async-generation-jobs/`](../../../stylegenerateai-backend/instructions/async-generation-jobs/README.md)
 
-Якщо репо клоновані поруч (`…/stylegenerateai` і `…/stylegenerateai-backend`), відкривай саме backend-папку — там канонічний опис.
+Якщо репо клоновані поруч (`…/stylegenerateai` і `…/stylegenerateai-backend`), відкривай саме backend-папку - там канонічний опис.
 
 ## Файли фронту в цій схемі
 

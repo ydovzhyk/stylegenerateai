@@ -14,6 +14,7 @@ import ExportSizeChangeConfirmModal from '@/components/shared/ai-image-workspace
 import ExportSizeSelect from '@/components/shared/ai-image-workspace/ExportSizeSelect'
 import GenerationSaveCard from '@/components/shared/ai-image-workspace/GenerationSaveCard'
 import ImagePreviewModal from '@/components/shared/image-preview-modal/ImagePreviewModal'
+import PromptHelperModal from '@/components/shared/prompt-helper/PromptHelperModal'
 import InfoHint from '@/components/shared/info-hint/InfoHint'
 import Photo from '@/components/shared/photo/Photo'
 import {
@@ -217,6 +218,7 @@ export default function ImagineWorkspace({ mode }) {
   const [homeStyleLabel, setHomeStyleLabel] = useState('')
   const [wallpaperThemeLabel, setWallpaperThemeLabel] = useState('')
   const [isGenerating, setIsGenerating] = useState(false)
+  const [promptHelperOpen, setPromptHelperOpen] = useState(false)
   const [error, setError] = useState('')
   const [previewModal, setPreviewModal] = useState({
     open: false,
@@ -864,14 +866,32 @@ export default function ImagineWorkspace({ mode }) {
                   {...{ [WORKSPACE_PREP_PROMPT_ATTR]: '' }}
                   className={USER_PROMPT_EDITOR_CLASSNAME}
                 >
+                  <div className="mb-2 flex shrink-0 items-center justify-between gap-3">
+                    <Text
+                      as="p"
+                      className="text-lg font-semibold text-white md:text-xl"
+                      caseMode="sentence"
+                    >
+                      User prompt
+                    </Text>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isGenerating}
+                      onClick={() => setPromptHelperOpen(true)}
+                      className="shrink-0 gap-1.5"
+                      leftIcon={<Sparkles size={14} />}
+                    >
+                      Help with prompt
+                    </Button>
+                  </div>
                   <Input
                     id="imagine-prompt"
                     as="textarea"
                     rows={USER_PROMPT_TEXTAREA_ROWS}
                     autoGrow
                     fillHeight
-                    label="User prompt"
-                    labelClassName="text-lg font-semibold text-white md:text-xl shrink-0"
                     placeholder={promptPlaceholder}
                     value={prompt}
                     onChange={(event) => setPrompt(event.target.value)}
@@ -1213,6 +1233,20 @@ export default function ImagineWorkspace({ mode }) {
         }
         onCancel={handleCancelExportSizeChange}
         onConfirm={handleConfirmExportSizeChange}
+      />
+
+      <PromptHelperModal
+        open={promptHelperOpen}
+        onClose={() => setPromptHelperOpen(false)}
+        productKey="imagine"
+        modeId={mode?.id || ''}
+        modeTitle={mode?.title || 'Imagine'}
+        maxPhotos={mode?.id === 'home' ? 2 : 1}
+        seedMessage={prompt}
+        onUsePrompt={(nextPrompt) => {
+          setPrompt(String(nextPrompt || '').trim())
+          setPromptHelperOpen(false)
+        }}
       />
     </section>
   )

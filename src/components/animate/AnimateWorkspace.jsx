@@ -11,6 +11,7 @@ import Input from '@/components/shared/input/Input'
 import Select from '@/components/shared/select/Select'
 import Photo from '@/components/shared/photo/Photo'
 import ImagePreviewModal from '@/components/shared/image-preview-modal/ImagePreviewModal'
+import PromptHelperModal from '@/components/shared/prompt-helper/PromptHelperModal'
 import CompactAudioPlayer from '@/components/shared/compact-audio-player/CompactAudioPlayer'
 import InfoHint from '@/components/shared/info-hint/InfoHint'
 import { PHOTO_OVERLAY_TEXT_OUTLINE } from '@/components/shared/preview-badge/PreviewBadge'
@@ -46,6 +47,7 @@ import {
   getAnimateResolutionsForModel,
 } from '@/constants/animate'
 import { axiosGenerateAnimateVideo } from '@/services/api/animate'
+import { axiosDownloadGenerationJob } from '@/services/api/generation-job'
 import useAnimateGenerationConfig from '@/hooks/useAnimateGenerationConfig'
 import { getLogin } from '@/store/auth/auth-selectors'
 import { getVisitorId } from '@/store/visitor/visitor-selectors'
@@ -119,6 +121,7 @@ export default function AnimateWorkspace({ mode }) {
     alt: '',
     title: '',
   })
+  const [promptHelperOpen, setPromptHelperOpen] = useState(false)
 
   const photoUrl = useObjectUrl(photoFile)
   const musicUrl = useObjectUrl(musicFile)
@@ -373,35 +376,29 @@ export default function AnimateWorkspace({ mode }) {
     const normalizedTitle =
       String(videoTitle || '').trim() ||
       (mode?.title ? `${mode.title} clip` : 'animate-clip')
+    const jobId = String(resultMeta?.jobId || '').trim()
 
     setSaveLoading(true)
     try {
       let blob = null
 
-      try {
+      if (jobId) {
+        // Same-origin API download avoids Firebase CORS / new-tab fallback.
+        const downloaded = await axiosDownloadGenerationJob(jobId, {
+          title: normalizedTitle,
+          visitorId: isLogin ? '' : visitorId,
+        })
+        blob = downloaded.blob
+      } else {
         const response = await fetch(resultPreview)
         if (!response.ok) {
           throw new Error(`Failed to download video (${response.status})`)
         }
         blob = await response.blob()
-        if (!blob?.size) {
-          throw new Error('Video file is empty')
-        }
-      } catch (fetchError) {
-        if (isLogin && saveToGallery) {
-          throw fetchError
-        }
-        // Cross-origin storage may block fetch; fall back to direct link.
-        const link = document.createElement('a')
-        link.href = resultPreview
-        link.download = `${normalizedTitle}.mp4`
-        link.target = '_blank'
-        link.rel = 'noopener noreferrer'
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
-        toast.success('Video downloaded')
-        return
+      }
+
+      if (!blob?.size) {
+        throw new Error('Video file is empty')
       }
 
       if (isLogin && saveToGallery) {
@@ -427,7 +424,8 @@ export default function AnimateWorkspace({ mode }) {
       )
     } catch (error) {
       toast.error(
-        error?.data?.message ||
+        error?.response?.data?.message ||
+          error?.data?.message ||
           error?.message ||
           'Failed to download video',
       )
@@ -518,6 +516,7 @@ export default function AnimateWorkspace({ mode }) {
         return mode?.title ? `${mode.title} clip` : 'Animate clip'
       })
       setResultMeta({
+        jobId: data?.jobId || '',
         durationSeconds: data?.durationSeconds,
         model: data?.model,
         resolution: data?.resolution,
@@ -946,13 +945,31 @@ export default function AnimateWorkspace({ mode }) {
                   {...{ [WORKSPACE_PREP_PROMPT_ATTR]: '' }}
                   className={USER_PROMPT_EDITOR_CLASSNAME}
                 >
+                  <div className="mb-2 flex items-center justify-between gap-3 shrink-0">
+                    <Text
+                      as="p"
+                      className="text-lg font-semibold text-white md:text-xl"
+                      caseMode="sentence"
+                    >
+                      {isPromptRefs ? 'Scene prompt' : 'Motion prompt'}
+                    </Text>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isGenerating}
+                      onClick={() => setPromptHelperOpen(true)}
+                      className="shrink-0 gap-1.5"
+                      leftIcon={<Sparkles size={14} />}
+                    >
+                      Help with prompt
+                    </Button>
+                  </div>
                   <Input
                     as="textarea"
                     rows={USER_PROMPT_TEXTAREA_ROWS}
                     autoGrow
                     fillHeight
-                    label={isPromptRefs ? 'Scene prompt' : 'Motion prompt'}
-                    labelClassName="text-lg font-semibold text-white md:text-xl shrink-0"
                     placeholder={mode.promptPlaceholder}
                     value={prompt}
                     onChange={(event) => setPrompt(event.target.value)}
@@ -1052,7 +1069,7 @@ export default function AnimateWorkspace({ mode }) {
                 src={resultPreview}
                 controls
                 playsInline
-                className="h-full w-full object-cover"
+                className="h-full w-full bg-black object-contain"
               />
             ) : (
               <div className="flex h-full w-full flex-col items-center justify-center p-5 text-center">
@@ -1173,6 +1190,21 @@ export default function AnimateWorkspace({ mode }) {
         src={previewModal.src}
         alt={previewModal.alt}
         title={previewModal.title}
+      />
+
+      <PromptHelperModal
+        open={promptHelperOpen}
+        onClose={() => setPromptHelperOpen(false)}
+        productKey="animate"
+        modeId={mode.id}
+        modeTitle={mode.title}
+        maxPhotos={isPromptRefs ? MAX_PROMPT_REFS : 1}
+        durationSeconds={Number(duration) || null}
+        seedMessage={prompt}
+        onUsePrompt={(nextPrompt) => {
+          setPrompt(String(nextPrompt || '').trim())
+          setPromptHelperOpen(false)
+        }}
       />
     </section>
   )

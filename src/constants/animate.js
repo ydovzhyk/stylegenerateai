@@ -9,7 +9,7 @@ export const ANIMATE_MODES = [
     description:
       'Upload a photo, optionally add music, tune motion, and turn that still moment into a short living clip.',
     workspaceHint:
-      'Upload your photo, write how it should move, optionally add music, then generate.',
+      'For your face to appear clearly in the video, it must be well visible in the photo. If the face is small, shadowed, or hard to see - use Author\'s Vision instead. Upload your photo, write how it should move, optionally add music, then generate.',
     icon: ImagePlay,
     accent: 'from-fuchsia-400/20 to-primary/25',
     promptPlaceholder:

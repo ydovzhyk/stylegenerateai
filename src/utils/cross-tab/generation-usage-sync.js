@@ -54,7 +54,7 @@ export function publishGenerationUsage(payload) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(message))
   } catch {
-    // Private mode / blocked storage — cross-tab sync is best-effort.
+    // Private mode / blocked storage - cross-tab sync is best-effort.
   }
 }
 

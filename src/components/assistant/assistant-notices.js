@@ -18,9 +18,19 @@ const NOTICE_GUIDES = [
       'The safety check did not finish, so this photo cannot be used yet. Upload it again. If it still fails, try a smaller JPG or PNG.',
   },
   {
-    includes: "doesn't meet OpenAI's content safety guidelines",
+    includes: 'content safety guidelines',
     guidance:
-      'The image service refused this generation. Try another photo, or change the extra prompt so it does not ask for a blocked result. Credits are not spent on this block.',
+      'The service refused this generation due to content safety. Try another photo, or change the prompt so it does not ask for a blocked result. Credits are not spent on this block.',
+  },
+  {
+    includes: 'new_sensitive',
+    guidance:
+      'The video service blocked this result as sensitive content. Try another photo, or soften the motion prompt. Credits are not spent on this block.',
+  },
+  {
+    includes: 'output new_sensitive',
+    guidance:
+      'The video service blocked this result as sensitive content. Try another photo, or soften the motion prompt. Credits are not spent on this block.',
   },
   {
     includes: 'Not enough credits',

@@ -70,9 +70,9 @@ function endOfDayIso(dateStr) {
 }
 
 function formatDateTime(value) {
-  if (!value) return '—'
+  if (!value) return '-'
   const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return '—'
+  if (Number.isNaN(d.getTime())) return '-'
   return d.toLocaleString()
 }
 
@@ -261,7 +261,7 @@ export default function ErrorLogsPanel() {
         whenLabel: formatDateTime(row.createdAt),
         statusLabel:
           row.status === null || row.status === undefined
-            ? '—'
+            ? '-'
             : String(row.status),
       })),
     [entries],
@@ -615,44 +615,44 @@ export default function ErrorLogsPanel() {
                           <>
                             <td
                               className="truncate px-3 py-2"
-                              title={row.area || '—'}
+                              title={row.area || '-'}
                             >
-                              {row.area || '—'}
+                              {row.area || '-'}
                             </td>
                             <td
                               className="truncate px-3 py-2"
-                              title={row.productKey || '—'}
+                              title={row.productKey || '-'}
                             >
-                              {row.productKey || '—'}
+                              {row.productKey || '-'}
                             </td>
                             <td
                               className="truncate px-3 py-2 font-mono text-xs"
-                              title={row.jobId || '—'}
+                              title={row.jobId || '-'}
                             >
-                              {row.jobId || '—'}
+                              {row.jobId || '-'}
                             </td>
                           </>
                         ) : (
                           <>
                             <td
                               className="truncate px-3 py-2"
-                              title={row.source || '—'}
+                              title={row.source || '-'}
                             >
-                              {row.source || '—'}
+                              {row.source || '-'}
                             </td>
                             <td
                               className="truncate px-3 py-2"
-                              title={row.method || '—'}
+                              title={row.method || '-'}
                             >
-                              {row.method || '—'}
+                              {row.method || '-'}
                             </td>
                             <td className="px-3 py-2">
                               <div className="flex flex-col gap-0.5">
                                 <span
                                   className="truncate font-mono text-xs text-white/85"
-                                  title={row.path || '—'}
+                                  title={row.path || '-'}
                                 >
-                                  {row.path || '—'}
+                                  {row.path || '-'}
                                 </span>
                                 <span
                                   className="truncate text-xs text-white/45"
@@ -669,9 +669,9 @@ export default function ErrorLogsPanel() {
                         </td>
                         <td
                           className="truncate px-3 py-2 text-white/70"
-                          title={row.code || '—'}
+                          title={row.code || '-'}
                         >
-                          {row.code || '—'}
+                          {row.code || '-'}
                         </td>
                         <td className="px-3 py-2 text-red-200/90">
                           <button
@@ -683,10 +683,10 @@ export default function ErrorLogsPanel() {
                                 prev === row.id ? '' : row.id,
                               )
                             }}
-                            title={row.message || '—'}
+                            title={row.message || '-'}
                           >
                             <span className="line-clamp-2 break-words">
-                              {row.message || '—'}
+                              {row.message || '-'}
                             </span>
                             {side === 'server' && row.stack ? (
                               <span className="mt-1 block text-[11px] text-white/40">

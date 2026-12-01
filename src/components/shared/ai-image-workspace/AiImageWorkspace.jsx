@@ -10,6 +10,7 @@ import GenerationActionCard from '@/components/shared/ai-image-workspace/Generat
 import GenerationSaveCard from '@/components/shared/ai-image-workspace/GenerationSaveCard'
 import OutputFormatSelect from '@/components/shared/ai-image-workspace/OutputFormatSelect'
 import ImagePreviewModal from '@/components/shared/image-preview-modal/ImagePreviewModal'
+import PromptHelperModal from '@/components/shared/prompt-helper/PromptHelperModal'
 import PhotoLabMaskEditor, {
   PHOTO_LAB_MASK_BRUSH_SIZES,
 } from '@/components/admin/photo-lab-admin/PhotoLabMaskEditor'
@@ -168,6 +169,7 @@ export default function AiImageWorkspace({
     title: '',
   })
   const [pendingExportSize, setPendingExportSize] = useState(null)
+  const [promptHelperOpen, setPromptHelperOpen] = useState(false)
 
   const { languageIndex } = useLanguage()
 
@@ -1537,49 +1539,67 @@ export default function AiImageWorkspace({
     showFreePromptSourceWorkspace ||
     showPictureStyleWorkspace
 
+  const promptHelperProductKey = isPhotoLab ? 'photo_lab' : 'ready_template'
+  const promptHelperModeId = isPhotoLab ? activeModeId : 'default'
+  const promptHelperModeTitle =
+    template?.title || template?.label || resolvedPromptLabel || 'Prompt helper'
+  const promptHelperMaxPhotos = isIdentityTransferMode
+    ? 2
+    : isMultiReferenceMode
+      ? 1 + maxReferenceImages
+      : 1
+  const promptHelperHint = isSmartEditMode
+    ? smartEditPromptHint
+    : isFreePromptMode
+      ? freePromptHint
+      : isIdentityTransferMode
+        ? identityTransferPromptHint
+        : ''
+
   const renderPromptEditor = (className = '') => (
     <div
       {...{ [WORKSPACE_PREP_PROMPT_ATTR]: '' }}
       className={clsx(USER_PROMPT_EDITOR_CLASSNAME, className)}
     >
-      {isIdentityTransferMode || isSmartEditMode || isFreePromptMode ? (
-        <div className="mb-2 flex shrink-0 items-center justify-between gap-3">
-          <Text
-            as="p"
-            variant="section-title"
-            color="white"
-            caseMode="sentence"
-            className="text-lg font-semibold md:text-xl"
+      <div className="mb-2 flex shrink-0 items-center justify-between gap-3">
+        <Text
+          as="p"
+          variant="section-title"
+          color="white"
+          caseMode="sentence"
+          className="text-lg font-semibold md:text-xl"
+        >
+          {resolvedPromptLabel}
+        </Text>
+        <div className="flex shrink-0 items-center gap-2">
+          {promptHelperHint ? (
+            <InfoHint
+              placement="bottom"
+              align="end"
+              text={promptHelperHint}
+              label="User prompt hint"
+              widthClassName="w-[260px]"
+            />
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={loading}
+            onClick={() => setPromptHelperOpen(true)}
+            className="shrink-0 gap-1.5"
+            leftIcon={<Sparkles size={14} />}
           >
-            {resolvedPromptLabel}
-          </Text>
-          <InfoHint
-            placement="bottom"
-            align="end"
-            text={
-              isSmartEditMode
-                ? smartEditPromptHint
-                : isFreePromptMode
-                  ? freePromptHint
-                  : identityTransferPromptHint
-            }
-            label="User prompt hint"
-            widthClassName="w-[260px]"
-          />
+            Help with prompt
+          </Button>
         </div>
-      ) : null}
+      </div>
 
       <Input
         as="textarea"
         rows={USER_PROMPT_TEXTAREA_ROWS}
         autoGrow
         fillHeight
-        label={
-          isIdentityTransferMode || isSmartEditMode || isFreePromptMode
-            ? undefined
-            : resolvedPromptLabel
-        }
-        labelClassName="text-lg font-semibold text-white md:text-xl shrink-0"
         placeholder={resolvedPromptPlaceholder}
         hint={resolvedPromptHint}
         value={extraPrompt}
@@ -2245,6 +2265,20 @@ export default function AiImageWorkspace({
         }
         onCancel={handleCancelExportSizeChange}
         onConfirm={handleConfirmExportSizeChange}
+      />
+
+      <PromptHelperModal
+        open={promptHelperOpen}
+        onClose={() => setPromptHelperOpen(false)}
+        productKey={promptHelperProductKey}
+        modeId={promptHelperModeId}
+        modeTitle={promptHelperModeTitle}
+        maxPhotos={promptHelperMaxPhotos}
+        seedMessage={extraPrompt}
+        onUsePrompt={(nextPrompt) => {
+          setExtraPrompt(String(nextPrompt || '').trim())
+          setPromptHelperOpen(false)
+        }}
       />
     </section>
   )

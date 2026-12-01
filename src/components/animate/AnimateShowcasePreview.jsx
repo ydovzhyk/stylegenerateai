@@ -61,7 +61,7 @@ function ModeChip({ mode, active, pinned, onClick }) {
 }
 
 /**
- * Reference photos as a deck of cards — same size as our reference preview
+ * Reference photos as a deck of cards - same size as our reference preview
  * (240/260 × 16:10), stacked one behind another.
  */
 function ReferencePhotoDeck({
@@ -157,7 +157,7 @@ function listTemplatesForMode(grouped = {}, modeId = '') {
   return (Array.isArray(list) ? list : []).filter((item) => item?.resultVideoUrl)
 }
 
-/** Alive photo first, then Author's vision — keeps the public round-robin order. */
+/** Alive photo first, then Author's vision - keeps the public round-robin order. */
 function flattenTemplatesByMode(grouped = {}) {
   return ANIMATE_MODES.flatMap((mode) => listTemplatesForMode(grouped, mode.id))
 }

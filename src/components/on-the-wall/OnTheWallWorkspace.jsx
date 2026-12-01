@@ -2,7 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { ImagePlus, Loader2, Maximize2, Move, Trash2, Upload } from 'lucide-react'
+import {
+  ImagePlus,
+  Loader2,
+  Maximize2,
+  Minus,
+  Plus,
+  RotateCcw,
+  Trash2,
+  Upload,
+} from 'lucide-react'
 import clsx from 'clsx'
 import { toast } from 'react-toastify'
 import Text from '@/components/shared/text/Text'
@@ -14,14 +23,28 @@ import { axiosGenerateOnTheWall } from '@/services/api/on-the-wall'
 import { getLogin } from '@/store/auth/auth-selectors'
 import { getVisitorId } from '@/store/visitor/visitor-selectors'
 import { getGenerationUsage } from '@/store/generation-usage/generation-usage-operations'
+/** Match build-room panoramic frame (~2.5:1, +20% canvas). */
+const ROOM_FRAME_ASPECT = 2.5
 
 const MAX_WALLS = 3
 const WALL_ROLES = ['left', 'center', 'right']
 const WALL_LABELS = ['Left wall', 'Center wall', 'Right wall']
 /** Interactive preview always bills/generates at Standard under the hood. */
 const BUILD_ROOM_PHOTO_QUALITY = 'standard'
-const WALL_SIZE_MIN_CM = 50
-const WALL_SIZE_MAX_CM = 2000
+
+/** Stage zoom: 0% = full image fits; 20% = default overflow (matches +20% canvas). */
+const STAGE_ZOOM_MIN = 0
+const STAGE_ZOOM_MAX = 100
+const STAGE_ZOOM_DEFAULT = 20
+const STAGE_ZOOM_STEP = 5
+
+function clampNumber(value, min, max) {
+  return Math.min(max, Math.max(min, value))
+}
+
+function stageZoomToScale(zoomPct) {
+  return 1 + clampNumber(Number(zoomPct) || 0, STAGE_ZOOM_MIN, STAGE_ZOOM_MAX) / 100
+}
 
 function revokeUrl(url) {
   if (url && String(url).startsWith('blob:')) {
@@ -48,49 +71,6 @@ function SourceDot({ uploaded }) {
           : 'border-white/40 bg-transparent',
       )}
     />
-  )
-}
-
-function SizeField({ id, label, value, onChange, suffix, disabled }) {
-  return (
-    <label className="flex flex-col gap-2" htmlFor={id}>
-      <Text as="span" variant="caption" color="faint" caseMode="sentence">
-        {label}
-      </Text>
-      <span className="flex h-10 min-h-10 items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-0">
-        <input
-          id={id}
-          type="number"
-          min={WALL_SIZE_MIN_CM}
-          max={WALL_SIZE_MAX_CM}
-          inputMode="decimal"
-          disabled={disabled}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          className="w-full bg-transparent text-sm text-white outline-none disabled:opacity-55"
-        />
-        <Text as="span" variant="caption" color="faint">
-          {suffix}
-        </Text>
-      </span>
-    </label>
-  )
-}
-
-function parseWallSizeCm(value) {
-  const numeric = Number(value)
-  if (!Number.isFinite(numeric) || numeric <= 0) return null
-  return numeric
-}
-
-function wallSizesAreValid(widthCm, heightCm) {
-  if (widthCm == null && heightCm == null) return true
-  if (widthCm == null || heightCm == null) return false
-  return (
-    widthCm >= WALL_SIZE_MIN_CM &&
-    widthCm <= WALL_SIZE_MAX_CM &&
-    heightCm >= WALL_SIZE_MIN_CM &&
-    heightCm <= WALL_SIZE_MAX_CM
   )
 }
 
@@ -195,7 +175,27 @@ function PreviewFrame({
 }
 
 const ROOM_STAGE_CLASS =
-  'relative flex h-[260px] w-full items-center justify-center overflow-hidden rounded-[28px] border border-white/10 bg-black/30 sm:h-[320px]'
+  'relative flex h-[380px] w-full items-center justify-center overflow-hidden rounded-[28px] border border-white/10 bg-black/30 sm:h-[480px]'
+
+/** Docked on the right; height ≈ 1/3 of the panorama stage. Top-left anchored. */
+const DEFAULT_ART_PLACEMENT = { x: 72, y: 33.5, height: 33.333 }
+const ART_HEIGHT_MIN = 8
+const ART_HEIGHT_MAX = 72
+
+function contentBoxInStage(stageW, stageH, imageAspect = ROOM_FRAME_ASPECT) {
+  if (!(stageW > 0) || !(stageH > 0) || !(imageAspect > 0)) {
+    return { offsetX: 0, offsetY: 0, width: stageW, height: stageH }
+  }
+  const stageAspect = stageW / stageH
+  if (stageAspect > imageAspect) {
+    const height = stageH
+    const width = stageH * imageAspect
+    return { offsetX: (stageW - width) / 2, offsetY: 0, width, height }
+  }
+  const width = stageW
+  const height = stageW / imageAspect
+  return { offsetX: 0, offsetY: (stageH - height) / 2, width, height }
+}
 
 function PlacementStage({
   art,
@@ -206,15 +206,93 @@ function PlacementStage({
   onPreview,
 }) {
   const stageRef = useRef(null)
+  const contentRef = useRef(null)
+  const artBoxRef = useRef(null)
   const dragRef = useRef(null)
+  const panDragRef = useRef(null)
+  const artAspectRef = useRef(1)
+  const [contentLayout, setContentLayout] = useState(null)
+  const [zoomPct, setZoomPct] = useState(STAGE_ZOOM_DEFAULT)
+  const [pan, setPan] = useState({ x: 0, y: 0 })
+  const [isPanning, setIsPanning] = useState(false)
+
+  const zoomScale = stageZoomToScale(zoomPct)
+
+  useEffect(() => {
+    setZoomPct(STAGE_ZOOM_DEFAULT)
+    setPan({ x: 0, y: 0 })
+  }, [roomPreviewUrl])
+
+  useEffect(() => {
+    const stage = stageRef.current
+    if (!stage) return undefined
+
+    const measure = () => {
+      const rect = stage.getBoundingClientRect()
+      if (!rect.width || !rect.height) return
+      if (!roomPreviewUrl) {
+        setContentLayout({
+          offsetX: 0,
+          offsetY: 0,
+          width: rect.width,
+          height: rect.height,
+        })
+        return
+      }
+      setContentLayout(contentBoxInStage(rect.width, rect.height))
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(stage)
+    return () => observer.disconnect()
+  }, [roomPreviewUrl, isGenerating])
+
+  const clampPan = (nextPan, nextZoom = zoomPct, layout = contentLayout) => {
+    if (!layout || nextZoom <= STAGE_ZOOM_MIN) return { x: 0, y: 0 }
+    const scale = stageZoomToScale(nextZoom)
+    const overflowX = Math.max(0, (layout.width * scale - layout.width) / 2)
+    const overflowY = Math.max(0, (layout.height * scale - layout.height) / 2)
+    // Extra room from stage letterboxing around the content box
+    const stage = stageRef.current?.getBoundingClientRect()
+    const stageExtraX = stage
+      ? Math.max(0, (layout.width * scale - stage.width) / 2)
+      : overflowX
+    const stageExtraY = stage
+      ? Math.max(0, (layout.height * scale - stage.height) / 2)
+      : overflowY
+    const maxX = Math.max(overflowX, stageExtraX)
+    const maxY = Math.max(overflowY, stageExtraY)
+    return {
+      x: clampNumber(nextPan.x, -maxX, maxX),
+      y: clampNumber(nextPan.y, -maxY, maxY),
+    }
+  }
+
+  const updateZoom = (value) => {
+    const next = clampNumber(value, STAGE_ZOOM_MIN, STAGE_ZOOM_MAX)
+    setZoomPct(next)
+    setPan((current) => clampPan(current, next))
+  }
 
   useEffect(() => {
     const onMove = (event) => {
-      const drag = dragRef.current
-      const stage = stageRef.current
-      if (!drag || !stage || !roomPreviewUrl) return
+      const panDrag = panDragRef.current
+      if (panDrag?.active) {
+        setPan(
+          clampPan({
+            x: panDrag.panX + (event.clientX - panDrag.startX),
+            y: panDrag.panY + (event.clientY - panDrag.startY),
+          }),
+        )
+        return
+      }
 
-      const rect = stage.getBoundingClientRect()
+      const drag = dragRef.current
+      const content = contentRef.current
+      if (!drag || !content) return
+
+      const rect = content.getBoundingClientRect()
       if (!rect.width || !rect.height) return
 
       if (drag.mode === 'move') {
@@ -223,26 +301,34 @@ function PlacementStage({
         const nextY =
           ((event.clientY - rect.top) / rect.height) * 100 - drag.offsetY
         onPlacementChange({
-          x: Math.min(85, Math.max(5, nextX)),
-          y: Math.min(85, Math.max(5, nextY)),
+          x: Math.min(92, Math.max(2, nextX)),
+          y: Math.min(88, Math.max(2, nextY)),
         })
         return
       }
 
       if (drag.mode === 'resize') {
-        const widthPx = Math.max(
-          48,
-          event.clientX - rect.left - (placement.x / 100) * rect.width,
-        )
-        const nextWidth = (widthPx / rect.width) * 100
+        const artBox = artBoxRef.current
+        if (!artBox) return
+        const artRect = artBox.getBoundingClientRect()
+        const aspect =
+          artAspectRef.current > 0
+            ? artAspectRef.current
+            : artRect.width / Math.max(1, artRect.height)
+        const newWidthPx = Math.max(32, event.clientX - artRect.left)
+        const nextHeight = (newWidthPx / aspect / rect.height) * 100
         onPlacementChange({
-          width: Math.min(70, Math.max(12, nextWidth)),
+          height: Math.min(ART_HEIGHT_MAX, Math.max(ART_HEIGHT_MIN, nextHeight)),
         })
       }
     }
 
     const onUp = () => {
       dragRef.current = null
+      if (panDragRef.current) {
+        panDragRef.current.active = false
+        setIsPanning(false)
+      }
     }
 
     window.addEventListener('pointermove', onMove)
@@ -251,7 +337,140 @@ function PlacementStage({
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
     }
-  }, [onPlacementChange, placement.x, roomPreviewUrl])
+  }, [onPlacementChange, zoomPct, contentLayout])
+
+  const artOverlay =
+    art && !isGenerating ? (
+      <div
+        ref={artBoxRef}
+        className="absolute z-[5] touch-none"
+        style={{
+          left: `${placement.x}%`,
+          top: `${placement.y}%`,
+          height: `${placement.height}%`,
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={art.previewUrl}
+          alt="Artwork"
+          className="pointer-events-none h-full w-auto max-w-none select-none rounded-sm shadow-[0_12px_40px_rgba(0,0,0,0.45)] ring-1 ring-white/40"
+          draggable={false}
+          onLoad={(event) => {
+            const { naturalWidth, naturalHeight } = event.currentTarget
+            if (naturalWidth > 0 && naturalHeight > 0) {
+              artAspectRef.current = naturalWidth / naturalHeight
+            }
+          }}
+        />
+        <button
+          type="button"
+          aria-label="Move artwork"
+          className="absolute inset-0 cursor-move bg-transparent"
+          onPointerDown={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            const content = contentRef.current
+            if (!content) return
+            const rect = content.getBoundingClientRect()
+            dragRef.current = {
+              mode: 'move',
+              offsetX:
+                ((event.clientX - rect.left) / rect.width) * 100 - placement.x,
+              offsetY:
+                ((event.clientY - rect.top) / rect.height) * 100 - placement.y,
+            }
+          }}
+        />
+        <button
+          type="button"
+          aria-label="Resize artwork"
+          className="absolute inset-y-0 -right-1 z-[1] flex w-4 cursor-ew-resize items-center justify-center"
+          onPointerDown={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            dragRef.current = { mode: 'resize' }
+          }}
+        >
+          <span className="h-10 w-1 rounded-full bg-white/80 shadow-[0_0_0_1px_rgba(0,0,0,0.35)]" />
+        </button>
+      </div>
+    ) : null
+
+  const contentLayerStyle = contentLayout
+    ? {
+        left: contentLayout.offsetX,
+        top: contentLayout.offsetY,
+        width: contentLayout.width,
+        height: contentLayout.height,
+        transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoomScale})`,
+        transformOrigin: 'center center',
+      }
+    : {
+        left: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+        transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoomScale})`,
+        transformOrigin: 'center center',
+      }
+
+  const zoomControls =
+    roomPreviewUrl && !isGenerating ? (
+      <div className="absolute inset-x-0 bottom-0 z-[6] flex items-center justify-center gap-2 bg-gradient-to-t from-black/70 via-black/35 to-transparent px-4 pb-3 pt-8">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          iconOnly
+          onClick={() => updateZoom(zoomPct - STAGE_ZOOM_STEP)}
+          disabled={zoomPct <= STAGE_ZOOM_MIN}
+          aria-label="Zoom out"
+          className="border-white/10 bg-black/40 text-white/80 hover:bg-black/55"
+          leftIcon={<Minus size={16} />}
+        />
+        <input
+          type="range"
+          min={STAGE_ZOOM_MIN}
+          max={STAGE_ZOOM_MAX}
+          step={STAGE_ZOOM_STEP}
+          value={zoomPct}
+          onChange={(e) => updateZoom(Number(e.target.value))}
+          aria-label="Zoom level"
+          className="h-1.5 w-full min-w-[120px] max-w-[220px] cursor-pointer appearance-none rounded-full bg-white/10 accent-[#7c5cff]"
+        />
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          iconOnly
+          onClick={() => updateZoom(zoomPct + STAGE_ZOOM_STEP)}
+          disabled={zoomPct >= STAGE_ZOOM_MAX}
+          aria-label="Zoom in"
+          className="border-white/10 bg-black/40 text-white/80 hover:bg-black/55"
+          leftIcon={<Plus size={16} />}
+        />
+        <span className="min-w-[44px] text-center text-xs font-medium text-white/70">
+          {Math.round(zoomPct)}%
+        </span>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          iconOnly
+          onClick={() => {
+            setZoomPct(STAGE_ZOOM_DEFAULT)
+            setPan({ x: 0, y: 0 })
+          }}
+          disabled={
+            zoomPct === STAGE_ZOOM_DEFAULT && pan.x === 0 && pan.y === 0
+          }
+          aria-label="Reset zoom"
+          className="border-white/10 bg-black/40 text-white/80 hover:bg-black/55"
+          leftIcon={<RotateCcw size={15} />}
+        />
+      </div>
+    ) : null
 
   if (isGenerating) {
     return (
@@ -267,89 +486,71 @@ function PlacementStage({
   if (!roomPreviewUrl) {
     return (
       <div
-        className={`${ROOM_STAGE_CLASS} border-dashed border-white/12 bg-white/[0.03] px-6 text-center`}
+        ref={stageRef}
+        className={`${ROOM_STAGE_CLASS} border-dashed border-white/12 bg-white/[0.03]`}
       >
-        <Text as="p" variant="body-sm" color="faint" caseMode="sentence">
-          After Build room, the room panorama appears here — not your wall
-          uploads.
-        </Text>
+        <div ref={contentRef} className="absolute" style={contentLayerStyle}>
+          {!art ? (
+            <div className="flex h-full items-center justify-center px-6 text-center">
+              <Text as="p" variant="body-sm" color="faint" caseMode="sentence">
+                After Build room, the room panorama appears here - not your wall
+                uploads.
+              </Text>
+            </div>
+          ) : null}
+          {artOverlay}
+        </div>
       </div>
     )
   }
 
+  const canPan = zoomPct > STAGE_ZOOM_MIN
+
   return (
-    <div ref={stageRef} className={`group ${ROOM_STAGE_CLASS}`}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={roomPreviewUrl}
-        alt="Room visualization"
-        className="absolute inset-0 h-full w-full object-cover object-center"
-      />
+    <div
+      ref={stageRef}
+      className={clsx(
+        'group',
+        ROOM_STAGE_CLASS,
+        canPan ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : null,
+      )}
+      onPointerDown={(event) => {
+        if (!canPan || event.button !== 0) return
+        if (event.target.closest('button, input, [data-art-controls]')) return
+        event.preventDefault()
+        panDragRef.current = {
+          active: true,
+          startX: event.clientX,
+          startY: event.clientY,
+          panX: pan.x,
+          panY: pan.y,
+        }
+        setIsPanning(true)
+      }}
+    >
+      <div ref={contentRef} className="absolute" style={contentLayerStyle}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={roomPreviewUrl}
+          alt="Room visualization"
+          className="absolute inset-0 h-full w-full select-none object-fill object-center"
+          draggable={false}
+        />
+        <div data-art-controls>{artOverlay}</div>
+      </div>
 
       {onPreview ? (
         <button
           type="button"
           onClick={onPreview}
-          className="absolute right-3 top-3 z-[4] hidden h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/30 text-white/80 opacity-0 backdrop-blur-md transition hover:bg-black/40 hover:text-white group-hover:opacity-100 lg:inline-flex"
+          className="absolute right-3 top-3 z-[7] hidden h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/30 text-white/80 opacity-0 backdrop-blur-md transition hover:bg-black/40 hover:text-white group-hover:opacity-100 lg:inline-flex"
           aria-label="Open image preview"
         >
           <Maximize2 size={15} />
         </button>
       ) : null}
 
-      {art ? (
-        <div
-          className="absolute cursor-move touch-none"
-          style={{
-            left: `${placement.x}%`,
-            top: `${placement.y}%`,
-            width: `${placement.width}%`,
-            transform: 'translate(-50%, -50%)',
-          }}
-          onPointerDown={(event) => {
-            event.preventDefault()
-            const stage = stageRef.current
-            if (!stage) return
-            const rect = stage.getBoundingClientRect()
-            dragRef.current = {
-              mode: 'move',
-              offsetX:
-                ((event.clientX - rect.left) / rect.width) * 100 - placement.x,
-              offsetY:
-                ((event.clientY - rect.top) / rect.height) * 100 - placement.y,
-            }
-          }}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={art.previewUrl}
-            alt="Artwork"
-            className="pointer-events-none w-full rounded-sm shadow-[0_12px_40px_rgba(0,0,0,0.45)] ring-1 ring-white/40"
-            draggable={false}
-          />
-          <button
-            type="button"
-            aria-label="Resize artwork"
-            className="absolute -bottom-2 -right-2 flex h-7 w-7 items-center justify-center rounded-full border border-white/30 bg-black/70 text-white"
-            onPointerDown={(event) => {
-              event.preventDefault()
-              event.stopPropagation()
-              dragRef.current = { mode: 'resize' }
-            }}
-          >
-            <Move size={12} />
-          </button>
-        </div>
-      ) : null}
-
-      {!art ? (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] bg-gradient-to-t from-black/55 to-transparent px-4 pb-4 pt-10">
-          <Text as="p" variant="caption" color="soft" caseMode="sentence">
-            Room ready. Add artwork above to preview placement (AI blend comes
-            next).
-          </Text>
-        </div>
-      ) : null}
+      {zoomControls}
     </div>
   )
 }
@@ -366,12 +567,8 @@ export default function OnTheWallWorkspace() {
   const [walls, setWalls] = useState(() => Array(MAX_WALLS).fill(null))
   const [selectedWallIndex, setSelectedWallIndex] = useState(0)
   const [art, setArt] = useState(null)
-  const [placement, setPlacement] = useState({ x: 50, y: 42, width: 28 })
+  const [placement, setPlacement] = useState(DEFAULT_ART_PLACEMENT)
   const [pendingWallIndex, setPendingWallIndex] = useState(0)
-  const [wallWidthCm, setWallWidthCm] = useState('')
-  const [wallHeightCm, setWallHeightCm] = useState('')
-  /** Kept after Build room as reference for later painting-size math. */
-  const [roomWallSize, setRoomWallSize] = useState(null)
   const [isGenerating, setIsGenerating] = useState(false)
   const [roomPreviewUrl, setRoomPreviewUrl] = useState('')
   const [generationJobId, setGenerationJobId] = useState('')
@@ -383,13 +580,6 @@ export default function OnTheWallWorkspace() {
   })
   const wallInputRef = useRef(null)
   const artInputRef = useRef(null)
-
-  const parsedWallWidthCm = parseWallSizeCm(wallWidthCm)
-  const parsedWallHeightCm = parseWallSizeCm(wallHeightCm)
-  const wallSizeValid = wallSizesAreValid(
-    parsedWallWidthCm,
-    parsedWallHeightCm,
-  )
 
   const openImagePreview = ({ src, alt, title }) => {
     if (!src) return
@@ -425,8 +615,7 @@ export default function OnTheWallWorkspace() {
   const canGoLeft = carouselPos > 0
   const canGoRight =
     carouselPos >= 0 && carouselPos < filledIndexes.length - 1
-  const canBuildRoom =
-    filledIndexes.length > 0 && !isGenerating && wallSizeValid
+  const canBuildRoom = filledIndexes.length > 0 && !isGenerating
 
   const openWallPicker = (index) => {
     setPendingWallIndex(index)
@@ -455,7 +644,6 @@ export default function OnTheWallWorkspace() {
     setSelectedWallIndex(index)
     setRoomPreviewUrl('')
     setGenerationJobId('')
-    setRoomWallSize(null)
   }
 
   const handleWallClear = (index) => {
@@ -469,7 +657,6 @@ export default function OnTheWallWorkspace() {
     setSelectedWallIndex(remaining[0] ?? 0)
     setRoomPreviewUrl('')
     setGenerationJobId('')
-    setRoomWallSize(null)
   }
 
   const handleArtUpload = (file) => {
@@ -479,6 +666,7 @@ export default function OnTheWallWorkspace() {
       revokeUrl(prev?.previewUrl)
       return { ...next, source: 'upload' }
     })
+    setPlacement(DEFAULT_ART_PLACEMENT)
   }
 
   const handlePlacementChange = (patch) => {
@@ -497,13 +685,6 @@ export default function OnTheWallWorkspace() {
 
   const handleBuildRoom = async () => {
     if (!canBuildRoom) return
-
-    if (!wallSizeValid) {
-      toast.error(
-        `Enter both wall width and height between ${WALL_SIZE_MIN_CM} and ${WALL_SIZE_MAX_CM} cm, or leave both empty.`,
-      )
-      return
-    }
 
     const ordered = filledIndexes.map((index) => ({
       index,
@@ -525,11 +706,6 @@ export default function OnTheWallWorkspace() {
       )
     })
 
-    if (parsedWallWidthCm != null && parsedWallHeightCm != null) {
-      formData.append('wallWidthCm', String(parsedWallWidthCm))
-      formData.append('wallHeightCm', String(parsedWallHeightCm))
-    }
-
     if (!isLogin && visitorId) {
       formData.append('visitorId', visitorId)
     }
@@ -546,16 +722,7 @@ export default function OnTheWallWorkspace() {
       }
       setRoomPreviewUrl(nextPreview)
       setGenerationJobId(String(data?.jobId || '').trim())
-      const nextWallSize =
-        parsedWallWidthCm != null && parsedWallHeightCm != null
-          ? {
-              widthCm: parsedWallWidthCm,
-              heightCm: parsedWallHeightCm,
-            }
-          : data?.result?.wallSize ||
-            data?.wallSize ||
-            null
-      setRoomWallSize(nextWallSize)
+      if (art) setPlacement(DEFAULT_ART_PLACEMENT)
       if (isLogin || visitorId) dispatch(getGenerationUsage())
       toast.success('Room visualization ready')
     } catch (err) {
@@ -683,52 +850,6 @@ export default function OnTheWallWorkspace() {
           </div>
 
           <div className="mt-5 flex flex-col gap-4">
-            <div>
-              <Text as="p" variant="body" color="white" caseMode="sentence">
-                Center wall size
-              </Text>
-              <Text
-                as="p"
-                variant="caption"
-                color="faint"
-                caseMode="sentence"
-                className="mt-1"
-              >
-                Optional. Helps keep wall proportions and later estimate
-                painting size on the wall.
-              </Text>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <SizeField
-                  id="wall-width-cm"
-                  label="Width"
-                  value={wallWidthCm}
-                  suffix="cm"
-                  disabled={isGenerating}
-                  onChange={setWallWidthCm}
-                />
-                <SizeField
-                  id="wall-height-cm"
-                  label="Height"
-                  value={wallHeightCm}
-                  suffix="cm"
-                  disabled={isGenerating}
-                  onChange={setWallHeightCm}
-                />
-              </div>
-              {!wallSizeValid ? (
-                <Text
-                  as="p"
-                  variant="caption"
-                  color="faint"
-                  caseMode="sentence"
-                  className="mt-2 text-rose-200/80"
-                >
-                  Enter both width and height ({WALL_SIZE_MIN_CM}–
-                  {WALL_SIZE_MAX_CM} cm), or clear both fields.
-                </Text>
-              ) : null}
-            </div>
-
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0 flex-1">
                 {planHint ? (
@@ -749,19 +870,8 @@ export default function OnTheWallWorkspace() {
                     caseMode="sentence"
                     className={planHint ? 'mt-1' : undefined}
                   >
-                    Add at least one wall photo to enable Build room.
-                  </Text>
-                ) : null}
-                {roomWallSize ? (
-                  <Text
-                    as="p"
-                    variant="caption"
-                    color="faint"
-                    caseMode="sentence"
-                    className="mt-1"
-                  >
-                    Reference wall for sizing: {roomWallSize.widthCm} ×{' '}
-                    {roomWallSize.heightCm} cm
+                    Add one panorama photo (fit) or up to three wall photos
+                    (AI assemble).
                   </Text>
                 ) : null}
               </div>
@@ -799,8 +909,9 @@ export default function OnTheWallWorkspace() {
             caseMode="sentence"
             className="mt-2"
           >
-            Upload a picture now for local placement preview. Gallery pick and
-            AI blend come next.
+            Upload a picture - it stays here and also appears on the right of
+            the panorama so you can drag it onto the wall. Gallery pick and AI
+            blend come next.
           </Text>
 
           <div className="mt-5 flex flex-wrap items-stretch gap-2">
@@ -834,6 +945,7 @@ export default function OnTheWallWorkspace() {
                     revokeUrl(prev?.previewUrl)
                     return null
                   })
+                  setPlacement(DEFAULT_ART_PLACEMENT)
                 }}
                 className="h-10 min-h-10 justify-start gap-3 px-4 font-medium text-white/70 hover:text-rose-200"
                 leftIcon={<Trash2 size={16} />}
@@ -860,7 +972,7 @@ export default function OnTheWallWorkspace() {
               alt="Artwork"
               eyebrow={art ? `Artwork · ${art.source}` : 'Artwork'}
               emptyLabel="Upload artwork"
-              emptyHint="Optional for now — place it on the built room below."
+              emptyHint="Optional for now - after upload it also docks on the right of the panorama below."
               onEmptyClick={() => artInputRef.current?.click()}
               onChangeClick={
                 art ? () => artInputRef.current?.click() : undefined
@@ -893,8 +1005,9 @@ export default function OnTheWallWorkspace() {
               caseMode="sentence"
               className="mt-2 max-w-2xl"
             >
-              After Build room, the room visualization appears here. Drag
-              artwork for a local preview — AI fit into lighting comes next.
+              After Build room, place artwork on the panorama. Use the zoom
+              control under the image; drag when zoomed. Pull the artwork edge
+              to resize.
             </Text>
           </div>
           <button
@@ -935,8 +1048,7 @@ export default function OnTheWallWorkspace() {
             className="mt-3"
           >
             Room built from {filledIndexes.length} wall
-            {filledIndexes.length === 1 ? '' : 's'}. Missing sides were drawn
-            schematically when needed.
+            {filledIndexes.length === 1 ? '' : 's'}.
           </Text>
         ) : null}
       </section>
