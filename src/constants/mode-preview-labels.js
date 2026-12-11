@@ -19,6 +19,7 @@ export const MODE_PREVIEW_LABELS = {
   free_prompt: {
     before: 'Your photo',
     after: 'Free Prompt',
+    beforeFromPrompt: 'From prompt',
   },
   identity_transfer: {
     before: 'Reference photo',
@@ -47,6 +48,7 @@ export function getModePreviewLabels(modeId = '') {
     MODE_PREVIEW_LABELS[modeId] || {
       before: 'Your photo',
       after: 'AI result',
+      beforeFromPrompt: 'From prompt',
     }
   )
 }

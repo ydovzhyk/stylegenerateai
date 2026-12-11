@@ -9,6 +9,8 @@ import Button from '@/components/shared/button/Button'
 import Input from '@/components/shared/input/Input'
 import Select from '@/components/shared/select/Select'
 import Photo from '@/components/shared/photo/Photo'
+import PromptHelperModal from '@/components/shared/prompt-helper/PromptHelperModal'
+import PromptHelperTriggerButton from '@/components/shared/prompt-helper/PromptHelperTriggerButton'
 
 import { axiosGenerateImagine } from '@/services/api/imagine'
 import { getGenerationUsage } from '@/store/generation-usage/generation-usage-operations'
@@ -87,6 +89,7 @@ export default function ImaginePreviewTester() {
 
   const [selectedModeId, setSelectedModeId] = useState(IMAGINE_MODES[0].id)
   const [prompt, setPrompt] = useState('')
+  const [promptHelperOpen, setPromptHelperOpen] = useState(false)
   const [templateTitle, setTemplateTitle] = useState('')
   const [wallpaperWidth, setWallpaperWidth] = useState('0')
   const [wallpaperHeight, setWallpaperHeight] = useState('0')
@@ -784,12 +787,25 @@ export default function ImaginePreviewTester() {
           </div>
 
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <Text
+                as="p"
+                className="text-sm font-medium text-white"
+                caseMode="sentence"
+              >
+                User prompt
+              </Text>
+              <PromptHelperTriggerButton
+                disabled={busy}
+                needsPhotosFirst={selectedMode.id === 'home' && !placeFile}
+                onClick={() => setPromptHelperOpen(true)}
+              />
+            </div>
             <Input
               id="imagine-preview-prompt"
               as="textarea"
               rows={USER_PROMPT_TEXTAREA_ROWS}
               autoGrow
-              label="User prompt"
               placeholder={selectedMode.promptPlaceholder}
               inputClassName={USER_PROMPT_TEXTAREA_INPUT_CLASSNAME}
               caseMode="sentence"
@@ -866,6 +882,36 @@ export default function ImaginePreviewTester() {
           </div>
         </div>
       </div>
+
+      <PromptHelperModal
+        open={promptHelperOpen}
+        onClose={() => setPromptHelperOpen(false)}
+        productKey="imagine"
+        modeId={selectedMode.id}
+        modeTitle={selectedMode.title}
+        maxPhotos={selectedMode.id === 'home' ? 2 : 1}
+        seedMessage={prompt}
+        seedFiles={
+          selectedMode.id === 'home'
+            ? [placeFile, renovationFile].filter(Boolean)
+            : referenceFile
+              ? [referenceFile]
+              : []
+        }
+        seedFileLabels={
+          selectedMode.id === 'home'
+            ? [placeFile, renovationFile]
+                .filter(Boolean)
+                .map((_, index) => (index === 0 ? 'Place photo' : 'Style example'))
+            : referenceFile
+              ? ['Source photo']
+              : []
+        }
+        onUsePrompt={(nextPrompt) => {
+          setPrompt(String(nextPrompt || '').trim())
+          setPromptHelperOpen(false)
+        }}
+      />
     </div>
   )
 }

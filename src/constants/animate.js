@@ -26,7 +26,7 @@ export const ANIMATE_MODES = [
     description:
       'Describe the scene you have in mind, add 1–3 reference photos for look and identity, and generate a short video as you imagined it.',
     workspaceHint:
-      'Write the prompt, upload 1–3 reference photos, pick aspect ratio, optionally add music, then generate. Mention Image 1 / Image 2 / Image 3 in the prompt when you want a specific photo used.',
+      'Upload 1–3 reference photos, write the prompt using Image 1 / Image 2 / Image 3 in that same upload order, pick aspect ratio, optionally add music, then generate.',
     icon: Images,
     accent: 'from-cyan-400/20 to-primary/25',
     promptPlaceholder:

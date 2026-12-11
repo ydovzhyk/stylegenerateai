@@ -11,6 +11,7 @@ import GenerationSaveCard from '@/components/shared/ai-image-workspace/Generatio
 import OutputFormatSelect from '@/components/shared/ai-image-workspace/OutputFormatSelect'
 import ImagePreviewModal from '@/components/shared/image-preview-modal/ImagePreviewModal'
 import PromptHelperModal from '@/components/shared/prompt-helper/PromptHelperModal'
+import PromptHelperTriggerButton from '@/components/shared/prompt-helper/PromptHelperTriggerButton'
 import PhotoLabMaskEditor, {
   PHOTO_LAB_MASK_BRUSH_SIZES,
 } from '@/components/admin/photo-lab-admin/PhotoLabMaskEditor'
@@ -95,6 +96,10 @@ const FREE_PROMPT_MAX_REFERENCE_IMAGES = 5
 const PRINT_EXPORT_POLL_MS = 3_000
 const WORKSPACE_PREVIEW_FRAME_CLASS =
   'group relative flex aspect-[4/5] w-full items-center justify-center overflow-hidden rounded-[26px] border bg-background-soft/70 shadow-[0_18px_60px_rgba(0,0,0,0.22)] sm:aspect-[5/6] lg:aspect-[4/5]'
+
+/** Left-panel source upload pills — compact type, allow 2-line labels. */
+const SOURCE_UPLOAD_BUTTON_CLASS =
+  'h-auto min-h-10 justify-start gap-1.5 px-2.5 py-1.5 text-left text-[11px] font-medium leading-tight'
 
 function revokePreviewUrls(urls = []) {
   urls.forEach((url) => {
@@ -1252,7 +1257,7 @@ export default function AiImageWorkspace({
     'Default: hairstyle from the Reference photo. To use your face-photo hairstyle, write “Keep my hairstyle”. You can add other edits too.'
 
   const smartEditPromptHint =
-    'Required. Describe the change clearly. Name the item from the Detail photos, how it should fit, and keep the result photorealistic.'
+    'Required. Describe the change clearly. Name the item from the Other photos, how it should fit, and keep the result photorealistic.'
 
   const freePromptHint =
     'Write freely, like chatting with AI. Photos are optional: none, Main photo, or Main + Other photos.'
@@ -1268,7 +1273,7 @@ export default function AiImageWorkspace({
       : isPhotoStylesMode
         ? 'Upload one photo, pick a style above the preview, then generate.'
         : isSmartEditMode
-          ? 'Upload the Main photo, add Detail photos (up to 5), write the user prompt, then generate.'
+          ? 'Upload the Main photo, add Other photos (up to 5), write the user prompt, then generate.'
           : isFreePromptMode
             ? 'Describe what you want. Generate from the prompt alone, or attach a photo / extra photos - your call.'
           : isIdentityTransferMode
@@ -1311,7 +1316,7 @@ export default function AiImageWorkspace({
     if (isSmartEditMode) {
       return formatMissingRequirements([
         !clientFile ? 'the Main photo' : '',
-        !referenceFiles.length ? 'Detail photos' : '',
+        !referenceFiles.length ? 'Other photos' : '',
         !trimmedExtraPrompt ? 'the user prompt' : '',
       ])
     }
@@ -1548,6 +1553,43 @@ export default function AiImageWorkspace({
     : isMultiReferenceMode
       ? 1 + maxReferenceImages
       : 1
+  const promptHelperContextImageUrl = !isPhotoLab
+    ? String(
+        template?.afterPreviewUrl ||
+          template?.previewUrl ||
+          template?.resultImageUrl ||
+          '',
+      ).trim()
+    : ''
+  const promptHelperSeedFiles = (() => {
+    if (!isPhotoLab) return clientFile ? [clientFile] : []
+    if (isSmartEditMode || isFreePromptMode) {
+      const files = []
+      if (clientFile) files.push(clientFile)
+      referenceFiles.forEach((file) => {
+        if (file) files.push(file)
+      })
+      return files.slice(0, promptHelperMaxPhotos)
+    }
+    if (isIdentityTransferMode) {
+      const files = []
+      if (clientFile) files.push(clientFile)
+      if (faceFile) files.push(faceFile)
+      return files.slice(0, promptHelperMaxPhotos)
+    }
+    return clientFile ? [clientFile] : []
+  })()
+  const promptHelperSeedLabels = (() => {
+    if (isSmartEditMode || isFreePromptMode) {
+      return promptHelperSeedFiles.map((_, index) => `Image ${index + 1}`)
+    }
+    if (isIdentityTransferMode) {
+      return promptHelperSeedFiles.map((_, index) =>
+        index === 0 ? 'Reference photo' : 'Face photo',
+      )
+    }
+    return promptHelperSeedFiles.map(() => 'Source photo')
+  })()
   const promptHelperHint = isSmartEditMode
     ? smartEditPromptHint
     : isFreePromptMode
@@ -1555,6 +1597,18 @@ export default function AiImageWorkspace({
       : isIdentityTransferMode
         ? identityTransferPromptHint
         : ''
+  // Free Prompt can help without photos. Every other Photo Lab / CYL mode
+  // expects work photos before Helper can write a useful prompt.
+  const promptHelperNeedsPhotosFirst = (() => {
+    if (isFreePromptMode) return false
+    if (isSmartEditMode) {
+      return !clientFile || referenceFiles.length === 0
+    }
+    if (isIdentityTransferMode) {
+      return !clientFile || !faceFile
+    }
+    return !clientFile
+  })()
 
   const renderPromptEditor = (className = '') => (
     <div
@@ -1581,17 +1635,11 @@ export default function AiImageWorkspace({
               widthClassName="w-[260px]"
             />
           ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
+          <PromptHelperTriggerButton
             disabled={loading}
+            needsPhotosFirst={promptHelperNeedsPhotosFirst}
             onClick={() => setPromptHelperOpen(true)}
-            className="shrink-0 gap-1.5"
-            leftIcon={<Sparkles size={14} />}
-          >
-            Help with prompt
-          </Button>
+          />
         </div>
       </div>
 
@@ -1792,12 +1840,9 @@ export default function AiImageWorkspace({
           title = clientFile?.name || 'Main photo'
           titleTranslate = !clientFile?.name
         } else {
-          eyebrow = isFreePromptMode
-            ? `Other ${safeStep}`
-            : `Detail ${safeStep}`
+          eyebrow = `Other ${safeStep}`
           title =
-            referenceFiles[safeStep - 1]?.name ||
-            (isFreePromptMode ? `Other ${safeStep}` : `Detail ${safeStep}`)
+            referenceFiles[safeStep - 1]?.name || `Other ${safeStep}`
           titleTranslate = !referenceFiles[safeStep - 1]?.name
         }
       }
@@ -1873,7 +1918,7 @@ export default function AiImageWorkspace({
             {isIdentityTransferMode
               ? 'Use the source buttons - Reference photo first, then Face photo.'
               : isSmartEditMode
-                ? 'Use the source buttons - Main photo first, then Detail photos (up to 5).'
+                ? 'Use the source buttons - Main photo first, then Other photos (up to 5).'
                 : isFreePromptMode
                   ? 'Photos are optional. Write your prompt, then generate - or add a Main photo first.'
                 : isPhotoStylesMode
@@ -1918,12 +1963,12 @@ export default function AiImageWorkspace({
               disabled={source.disabled}
               fullWidth
               onClick={source.onClick}
-              className="h-10 min-h-10 justify-start gap-3 px-4 font-medium"
+              className={SOURCE_UPLOAD_BUTTON_CLASS}
               leftIcon={
                 <span
                   aria-hidden
                   className={clsx(
-                    'h-4 w-4 shrink-0 rounded-full border',
+                    'h-3.5 w-3.5 shrink-0 rounded-full border',
                     source.uploaded
                       ? 'border-primary bg-primary shadow-[inset_0_0_0_3px_#12141c]'
                       : 'border-white/40 bg-transparent',
@@ -1957,16 +2002,16 @@ export default function AiImageWorkspace({
       {
         key: 'main',
         label: mainLabel,
+        countLabel: '',
         uploaded: Boolean(clientFile),
         disabled: loading,
         onClick: () => inputRef.current?.click(),
       },
       {
         key: 'details',
-        label:
-          detailCount > 0
-            ? `${detailsLabel} · ${detailCount}/${maxReferenceImages}`
-            : detailsLabel,
+        label: detailsLabel,
+        countLabel:
+          detailCount > 0 ? `${detailCount}/${maxReferenceImages}` : '',
         uploaded: detailCount > 0,
         disabled: loading || (detailsRequireMain && !clientFile),
         onClick: () => referenceInputRef.current?.click(),
@@ -1986,12 +2031,12 @@ export default function AiImageWorkspace({
               disabled={source.disabled}
               fullWidth
               onClick={source.onClick}
-              className="h-10 min-h-10 justify-start gap-3 px-4 font-medium"
+              className={SOURCE_UPLOAD_BUTTON_CLASS}
               leftIcon={
                 <span
                   aria-hidden
                   className={clsx(
-                    'h-4 w-4 shrink-0 rounded-full border',
+                    'h-3.5 w-3.5 shrink-0 rounded-full border',
                     source.uploaded
                       ? 'border-primary bg-primary shadow-[inset_0_0_0_3px_#12141c]'
                       : 'border-white/40 bg-transparent',
@@ -1999,7 +2044,14 @@ export default function AiImageWorkspace({
                 />
               }
             >
-              {source.label}
+              <span className="block min-w-0 text-left leading-tight">
+                <span className="block break-words">{source.label}</span>
+                {source.countLabel ? (
+                  <span className="block tabular-nums opacity-90">
+                    {source.countLabel}
+                  </span>
+                ) : null}
+              </span>
             </Button>
           ))}
         </div>
@@ -2021,7 +2073,7 @@ export default function AiImageWorkspace({
 
     return renderMultiReferenceSources({
       mainLabel: 'Main photo',
-      detailsLabel: 'Detail photos',
+      detailsLabel: 'Other photos',
       detailsRequireMain: true,
     })
   }
@@ -2275,6 +2327,10 @@ export default function AiImageWorkspace({
         modeTitle={promptHelperModeTitle}
         maxPhotos={promptHelperMaxPhotos}
         seedMessage={extraPrompt}
+        contextImageUrl={promptHelperContextImageUrl}
+        contextImageLabel="Template look"
+        seedFiles={promptHelperSeedFiles}
+        seedFileLabels={promptHelperSeedLabels}
         onUsePrompt={(nextPrompt) => {
           setExtraPrompt(String(nextPrompt || '').trim())
           setPromptHelperOpen(false)

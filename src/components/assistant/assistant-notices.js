@@ -48,9 +48,9 @@ const NOTICE_GUIDES = [
       'This account does not have an active plan for that option. Open Pricing and choose a plan that includes it.',
   },
   {
-    includes: 'Smart Edit requires a Main photo and at least one Detail photo',
+    includes: 'Smart Edit requires a Main photo and at least one Other photo',
     guidance:
-      'Upload the Main photo and at least one Detail photo, write the user prompt, then press Generate again.',
+      'Upload the Main photo and at least one Other photo, write the user prompt, then press Generate again.',
   },
   {
     includes: 'Smart Edit requires a short user prompt',

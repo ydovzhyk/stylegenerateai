@@ -68,7 +68,7 @@ Typical choices:
 
 - **Professional Portrait** - a casual photo into a LinkedIn / CV headshot.
 - **Restore & Colorize** - repair old, faded, or damaged pictures.
-- **Smart Edit** - Main photo + Detail photos + a short required user prompt that explains the change.
+- **Smart Edit** - Main photo + Other photos + a short required user prompt that explains the change.
 - **Free Prompt** - find yourself: create your own photo, or edit an existing one.
 - **Identity Transfer** - keep a reference shot 1:1 and put your face into it.
 - **Remove Objects** - clean people or clutter out of the frame.
@@ -227,7 +227,7 @@ export function getLookSettingsText(templateTitle, pricingCopy = '') {
 
 **Your photo** - a clear portrait of yourself: face visible, decent light. Avoid tiny, dark, or heavily filtered shots.
 
-**User prompt** - optional extra wishes (outfit, mood, background). Leave it empty if the template is enough. This does not change the credit price.
+**User prompt** - optional. Use it when you want something different from the template look - especially keep my hairstyle / hair color from your photo. Those wishes override conflicting template styling. Leave it empty if the template is enough. This does not change the credit price.
 
 **Output format** - the frame: Portrait 2:3, Square 1:1, or Landscape 3:2.
 
@@ -252,7 +252,7 @@ const PHOTO_LAB_MODE_GUIDES = {
 **User prompt** - optional extra wishes for tone or repair.`,
   smart_edit: `**Main photo** - the photo to edit. Upload it first.
 
-**Detail photos** - add up to 5 reference photos in one go (clothes, objects, places) for the model to use as visual sources.
+**Other photos** - add up to 5 reference photos in one go (clothes, objects, places) for the model to use as visual sources.
 
 **User prompt** - required. Describe the change clearly. Example: Dress the woman in the orange hooded puffer jacket from the reference. Fit it naturally to her body. Keep the result photorealistic.
 

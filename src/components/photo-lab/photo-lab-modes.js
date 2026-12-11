@@ -46,7 +46,7 @@ export const PHOTO_LAB_MODES = [
     promptPlaceholder:
       'Example: Dress the woman in the orange hooded puffer jacket from the reference. Fit it naturally to her body. Keep the result photorealistic.',
     uploadHint:
-      'Upload the Main photo, add Detail photos (up to 5), then write the user prompt.',
+      'Upload the Main photo, add Other photos (up to 5), then write the user prompt.',
   },
   {
     id: 'free_prompt',

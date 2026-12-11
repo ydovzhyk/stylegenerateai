@@ -12,6 +12,7 @@ import Select from '@/components/shared/select/Select'
 import Photo from '@/components/shared/photo/Photo'
 import ImagePreviewModal from '@/components/shared/image-preview-modal/ImagePreviewModal'
 import PromptHelperModal from '@/components/shared/prompt-helper/PromptHelperModal'
+import PromptHelperTriggerButton from '@/components/shared/prompt-helper/PromptHelperTriggerButton'
 import CompactAudioPlayer from '@/components/shared/compact-audio-player/CompactAudioPlayer'
 import InfoHint from '@/components/shared/info-hint/InfoHint'
 import { PHOTO_OVERLAY_TEXT_OUTLINE } from '@/components/shared/preview-badge/PreviewBadge'
@@ -92,6 +93,7 @@ export default function AnimateWorkspace({ mode }) {
   const visitorId = useSelector(getVisitorId)
   const photoInputRef = useRef(null)
   const referencesInputRef = useRef(null)
+  const referencesReplaceModeRef = useRef(false)
   const musicInputRef = useRef(null)
   const { config } = useAnimateGenerationConfig()
 
@@ -307,17 +309,31 @@ export default function AnimateWorkspace({ mode }) {
   const handleReferencesChange = async (event) => {
     const picked = Array.from(event.target.files || [])
     event.target.value = ''
+    const replace = referencesReplaceModeRef.current
+    referencesReplaceModeRef.current = false
     if (!picked.length) return
 
-    const room = Math.max(0, MAX_PROMPT_REFS - referenceFiles.length)
-    const accepted = picked.slice(0, room)
+    const accepted = replace
+      ? picked.slice(0, MAX_PROMPT_REFS)
+      : picked.slice(
+          0,
+          Math.max(0, MAX_PROMPT_REFS - referenceFiles.length),
+        )
     if (!accepted.length) return
 
-    setReferenceFiles((prev) => [...prev, ...accepted])
-    setReferencePreviews((prev) => [
-      ...prev,
-      ...accepted.map((file) => URL.createObjectURL(file)),
-    ])
+    if (replace) {
+      setReferencePreviews((prev) => {
+        revokePreviewUrls(prev)
+        return accepted.map((file) => URL.createObjectURL(file))
+      })
+      setReferenceFiles(accepted)
+    } else {
+      setReferenceFiles((prev) => [...prev, ...accepted])
+      setReferencePreviews((prev) => [
+        ...prev,
+        ...accepted.map((file) => URL.createObjectURL(file)),
+      ])
+    }
     setResultPreview('')
     setResultMeta(null)
 
@@ -816,53 +832,6 @@ export default function AnimateWorkspace({ mode }) {
                     />
                   ) : null}
                 </div>
-
-                {isPromptRefs ? (
-                  <div className="overflow-visible">
-                    <div className="flex flex-col gap-2">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="md"
-                        active={referenceFiles.length > 0}
-                        disabled={
-                          isGenerating ||
-                          referenceFiles.length >= MAX_PROMPT_REFS
-                        }
-                        fullWidth
-                        onClick={() => referencesInputRef.current?.click()}
-                        className="h-10 min-h-10 justify-start gap-3 px-4 font-medium"
-                        leftIcon={
-                          <span
-                            aria-hidden
-                            className={clsx(
-                              'h-4 w-4 shrink-0 rounded-full border',
-                              referenceFiles.length > 0
-                                ? 'border-primary bg-primary shadow-[inset_0_0_0_3px_#12141c]'
-                                : 'border-white/40 bg-transparent',
-                            )}
-                          />
-                        }
-                      >
-                        {referenceFiles.length > 0
-                          ? `Reference photos · ${referenceFiles.length}/${MAX_PROMPT_REFS}`
-                          : 'Reference photos'}
-                      </Button>
-                      {referenceFiles.length ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={isGenerating}
-                          onClick={clearReferencePhotos}
-                          className="justify-start"
-                        >
-                          Clear reference photos
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
-                ) : null}
               </div>
 
               <div
@@ -953,17 +922,15 @@ export default function AnimateWorkspace({ mode }) {
                     >
                       {isPromptRefs ? 'Scene prompt' : 'Motion prompt'}
                     </Text>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
+                    <PromptHelperTriggerButton
                       disabled={isGenerating}
+                      needsPhotosFirst={
+                        isPromptRefs
+                          ? referenceFiles.length === 0
+                          : !photoFile
+                      }
                       onClick={() => setPromptHelperOpen(true)}
-                      className="shrink-0 gap-1.5"
-                      leftIcon={<Sparkles size={14} />}
-                    >
-                      Help with prompt
-                    </Button>
+                    />
                   </div>
                   <Input
                     as="textarea"
@@ -987,7 +954,34 @@ export default function AnimateWorkspace({ mode }) {
 
         <div className="min-w-0">
           {isPromptRefs ? (
-            renderReferenceUploadPreview()
+            <>
+              {renderReferenceUploadPreview()}
+              {referenceFiles.length ? (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={isGenerating}
+                    onClick={() => {
+                      referencesReplaceModeRef.current = true
+                      referencesInputRef.current?.click()
+                    }}
+                  >
+                    Change photo
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={isGenerating}
+                    onClick={clearReferencePhotos}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ) : null}
+            </>
           ) : (
             <>
               <div
@@ -1201,6 +1195,22 @@ export default function AnimateWorkspace({ mode }) {
         maxPhotos={isPromptRefs ? MAX_PROMPT_REFS : 1}
         durationSeconds={Number(duration) || null}
         seedMessage={prompt}
+        seedFiles={
+          isPromptRefs
+            ? referenceFiles.slice(0, MAX_PROMPT_REFS)
+            : photoFile
+              ? [photoFile]
+              : []
+        }
+        seedFileLabels={
+          isPromptRefs
+            ? referenceFiles
+                .slice(0, MAX_PROMPT_REFS)
+                .map((_, index) => `Image ${index + 1}`)
+            : photoFile
+              ? ['Source photo']
+              : []
+        }
         onUsePrompt={(nextPrompt) => {
           setPrompt(String(nextPrompt || '').trim())
           setPromptHelperOpen(false)

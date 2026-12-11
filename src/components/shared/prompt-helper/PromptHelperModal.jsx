@@ -12,6 +12,15 @@ import {
 } from '@/constants/modal-overlay'
 import { axiosPromptHelperChat } from '@/services/api/prompt-helper'
 import {
+  PROMPT_HELPER_MAX_OFFTOPIC_REPLIES,
+  PROMPT_HELPER_MAX_EXTRA_PHOTOS,
+  PROMPT_HELPER_EXTRA_PHOTO_LABEL,
+  PROMPT_HELPER_SPAM_BLOCK_MESSAGE,
+  countPromptHelperOfftopicReplies,
+  parsePromptHelperReply,
+  toPromptHelperHistoryText,
+} from '@/constants/prompt-helper'
+import {
   PHOTO_CHECK_FAILED_MESSAGE,
   PHOTO_CHECK_PENDING_MESSAGE,
   PHOTO_FLAGGED_MESSAGE,
@@ -25,20 +34,33 @@ function revokeUrls(urls = []) {
   })
 }
 
-function PhotoChip({ src, alt, onRemove }) {
+function PhotoChip({ src, alt, label = '', onRemove }) {
   return (
-    <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/30">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={alt || 'Attached photo'} className="h-full w-full object-cover" />
-      {onRemove ? (
-        <button
-          type="button"
-          onClick={onRemove}
-          className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white/80 hover:bg-black/75 hover:text-white"
-          aria-label="Remove photo"
+    <div className="relative shrink-0">
+      <div className="relative h-16 w-16 overflow-hidden rounded-xl border border-white/10 bg-black/30">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt={alt || label || 'Attached photo'} className="h-full w-full object-cover" />
+        {onRemove ? (
+          <button
+            type="button"
+            onClick={onRemove}
+            className="absolute right-1 top-1 inline-flex h-5 w-5 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white/80 hover:bg-black/75 hover:text-white"
+            aria-label="Remove photo"
+          >
+            <X size={11} />
+          </button>
+        ) : null}
+      </div>
+      {label ? (
+        <Text
+          as="p"
+          variant="caption"
+          color="muted"
+          caseMode="sentence"
+          className="mt-1 max-w-16 truncate text-center text-[10px] leading-tight"
         >
-          <X size={11} />
-        </button>
+          {label}
+        </Text>
       ) : null}
     </div>
   )
@@ -54,51 +76,70 @@ export default function PromptHelperModal({
   maxPhotos = 1,
   durationSeconds = null,
   seedMessage = '',
+  contextImageUrl = '',
+  contextImageLabel = 'Template look',
+  seedFiles = [],
+  seedFileLabels = [],
 }) {
   const fileInputRef = useRef(null)
   const listRef = useRef(null)
+  const sessionKeyRef = useRef('')
+  const messagesRef = useRef([])
+  const pendingFilesRef = useRef([])
+  const pendingPreviewsRef = useRef([])
+  const reviewPreviewsRef = useRef([])
   const [draft, setDraft] = useState('')
   const [pendingFiles, setPendingFiles] = useState([])
   const [pendingPreviews, setPendingPreviews] = useState([])
+  // Keys shown above the composer. Session files stay in pendingFiles for API
+  // re-send, but after the first send we hide them so the user does not see
+  // the same photo "re-attached" on every turn.
+  const [composerVisibleKeys, setComposerVisibleKeys] = useState(() => new Set())
+  // One-shot disk attachments (result, outfit example, etc.) - not primary
+  // Source photos. Cleared from memory after the Helper replies.
+  const [reviewFiles, setReviewFiles] = useState([])
+  const [reviewPreviews, setReviewPreviews] = useState([])
+  const [reviewBubbleKeys, setReviewBubbleKeys] = useState(() => new Set())
   const [imageChecks, setImageChecks] = useState({})
   const [messages, setMessages] = useState([])
   const [loading, setLoading] = useState(false)
 
   const resolvedMaxPhotos = Math.max(0, Number(maxPhotos) || 0)
+  const resolvedContextUrl = String(contextImageUrl || '').trim()
+  const resolvedContextLabel =
+    String(contextImageLabel || '').trim() || 'Template look'
+  const generationSessionKey = `${productKey}::${modeId}`
 
-  useEffect(() => {
-    if (!open) return undefined
-    setDraft(String(seedMessage || '').trim())
-    setMessages([])
-    setPendingFiles([])
-    setPendingPreviews((prev) => {
-      revokeUrls(prev)
-      return []
-    })
-    setImageChecks({})
-    setLoading(false)
-    return undefined
-  }, [open, productKey, modeId, seedMessage])
+  const usesImageNumberLabels =
+    (productKey === 'photo_lab' &&
+      (modeId === 'smart_edit' || modeId === 'free_prompt')) ||
+    (productKey === 'animate' && modeId === 'prompt_refs')
 
-  useEffect(() => {
-    return () => {
-      revokeUrls(pendingPreviews)
-    }
+  const labelForPendingIndex = (index) => {
+    const fromSeed = Array.isArray(seedFileLabels)
+      ? String(seedFileLabels[index] || '').trim()
+      : ''
+    if (fromSeed) return fromSeed
+    if (usesImageNumberLabels) return `Image ${index + 1}`
+    return 'Source photo'
+  }
+
+  const seedFilesSignature = (files = []) =>
+    (Array.isArray(files) ? files : [])
+      .filter(Boolean)
+      .map((file) => imageCheckKey(file))
+      .join('|')
+
+  const workspaceSeedFiles = useMemo(
+    () =>
+      (Array.isArray(seedFiles) ? seedFiles : [])
+        .filter(Boolean)
+        .slice(0, resolvedMaxPhotos),
+    // Recompute when the workspace file identity changes, not on every new array.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  useEffect(() => {
-    if (!open || !listRef.current) return
-    listRef.current.scrollTop = listRef.current.scrollHeight
-  }, [messages, loading, open])
-
-  const pendingStatuses = useMemo(
-    () => pendingFiles.map((file) => imageChecks[imageCheckKey(file)] || 'pending'),
-    [imageChecks, pendingFiles],
+    [resolvedMaxPhotos, seedFilesSignature(seedFiles)],
   )
-  const photosPending = pendingStatuses.some((status) => status === 'pending')
-  const photosFlagged = pendingStatuses.some((status) => status === 'flagged')
-  const photosError = pendingStatuses.some((status) => status === 'error')
+  const workspaceSeedSignature = seedFilesSignature(workspaceSeedFiles)
 
   const runPhotoCheck = async (file) => {
     if (!file) return
@@ -115,27 +156,216 @@ export default function PromptHelperModal({
     }
   }
 
+  const applySessionPhotos = (files, { showInComposer }) => {
+    const nextFiles = (Array.isArray(files) ? files : [])
+      .filter(Boolean)
+      .slice(0, resolvedMaxPhotos)
+    const nextPreviews = nextFiles.map((file) => URL.createObjectURL(file))
+
+    // Keep historical chat thumbnails so the timeline shows which photo
+    // belonged to which turn. Only revoke composer previews that are not
+    // referenced by any message bubble.
+    const keepUrls = new Set(nextPreviews)
+    messagesRef.current.forEach((item) => {
+      ;(item.photoUrls || []).forEach((url) => {
+        if (url) keepUrls.add(url)
+      })
+    })
+
+    pendingPreviewsRef.current.forEach((url) => {
+      if (url && !keepUrls.has(url)) URL.revokeObjectURL(url)
+    })
+
+    pendingPreviewsRef.current = nextPreviews
+    pendingFilesRef.current = nextFiles
+    setPendingPreviews(nextPreviews)
+    setPendingFiles(nextFiles)
+    setComposerVisibleKeys(
+      showInComposer
+        ? new Set(nextFiles.map((file) => imageCheckKey(file)))
+        : new Set(),
+    )
+    setImageChecks({})
+    if (nextFiles.length) {
+      void Promise.all(nextFiles.map((file) => runPhotoCheck(file)))
+    }
+  }
+
+  useEffect(() => {
+    messagesRef.current = messages
+  }, [messages])
+
+  useEffect(() => {
+    pendingFilesRef.current = pendingFiles
+  }, [pendingFiles])
+
+  useEffect(() => {
+    pendingPreviewsRef.current = pendingPreviews
+  }, [pendingPreviews])
+
+  // Open / mode change: keep one helper thread per generation session.
+  useEffect(() => {
+    if (!open) return undefined
+
+    const sessionChanged = sessionKeyRef.current !== generationSessionKey
+    const hasChat = messagesRef.current.some(
+      (item) => item.role === 'user' || item.role === 'assistant',
+    )
+
+    if (sessionChanged) {
+      sessionKeyRef.current = generationSessionKey
+      setDraft(String(seedMessage || '').trim())
+      setMessages([])
+      setLoading(false)
+      setReviewFiles([])
+      setReviewPreviews((prev) => {
+        revokeUrls(prev)
+        return []
+      })
+      reviewPreviewsRef.current = []
+      setReviewBubbleKeys(new Set())
+      applySessionPhotos(workspaceSeedFiles, { showInComposer: true })
+      return undefined
+    }
+
+    setLoading(false)
+    // Reopen with no chat yet: show seed chips again so the user sees the ref.
+    if (!hasChat && pendingFilesRef.current.length) {
+      setComposerVisibleKeys(
+        new Set(pendingFilesRef.current.map((file) => imageCheckKey(file))),
+      )
+    } else if (
+      !hasChat &&
+      !pendingFilesRef.current.length &&
+      workspaceSeedFiles.length
+    ) {
+      applySessionPhotos(workspaceSeedFiles, { showInComposer: true })
+    }
+    return undefined
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, generationSessionKey, resolvedMaxPhotos, resolvedContextUrl])
+
+  // Workspace photo replaced mid-session: keep old bubble thumbnails, show the
+  // new photo in the composer (like first open), and attach it to the next
+  // user message so the chat timeline marks when the swap happened.
+  useEffect(() => {
+    if (!sessionKeyRef.current) return undefined
+    if (sessionKeyRef.current !== generationSessionKey) return undefined
+
+    const currentSig = seedFilesSignature(pendingFilesRef.current)
+    if (currentSig === workspaceSeedSignature) return undefined
+
+    applySessionPhotos(workspaceSeedFiles, {
+      showInComposer: workspaceSeedFiles.length > 0,
+    })
+    return undefined
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaceSeedSignature, generationSessionKey, open])
+
+  useEffect(() => {
+    reviewPreviewsRef.current = reviewPreviews
+  }, [reviewPreviews])
+
+  useEffect(() => {
+    return () => {
+      revokeUrls(pendingPreviewsRef.current)
+      revokeUrls(reviewPreviewsRef.current)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!open || !listRef.current) return
+    listRef.current.scrollTop = listRef.current.scrollHeight
+  }, [messages, loading, open])
+
+  const pendingStatuses = useMemo(
+    () =>
+      [...pendingFiles, ...reviewFiles].map(
+        (file) => imageChecks[imageCheckKey(file)] || 'pending',
+      ),
+    [imageChecks, pendingFiles, reviewFiles],
+  )
+  const photosPending = pendingStatuses.some((status) => status === 'pending')
+  const photosFlagged = pendingStatuses.some((status) => status === 'flagged')
+  const photosError = pendingStatuses.some((status) => status === 'error')
+
+  const composerPhotoEntries = useMemo(
+    () =>
+      pendingFiles
+        .map((file, index) => ({
+          file,
+          index,
+          key: imageCheckKey(file),
+          src: pendingPreviews[index],
+          label: labelForPendingIndex(index),
+        }))
+        .filter((entry) => entry.src && composerVisibleKeys.has(entry.key)),
+    [pendingFiles, pendingPreviews, composerVisibleKeys],
+  )
+  const reviewPhotoEntries = useMemo(
+    () =>
+      reviewFiles
+        .map((file, index) => ({
+          file,
+          index,
+          key: imageCheckKey(file),
+          src: reviewPreviews[index],
+          label: PROMPT_HELPER_EXTRA_PHOTO_LABEL,
+        }))
+        .filter((entry) => entry.src),
+    [reviewFiles, reviewPreviews],
+  )
+  const showComposerContextChip =
+    Boolean(resolvedContextUrl) &&
+    !messages.some((item) => item.role === 'user')
+
+  const clearExtraPhotos = (keepPreviewUrls = []) => {
+    const keep = new Set(
+      (Array.isArray(keepPreviewUrls) ? keepPreviewUrls : []).filter(Boolean),
+    )
+    setReviewFiles([])
+    setReviewPreviews((prev) => {
+      prev.forEach((url) => {
+        if (url && !keep.has(url)) URL.revokeObjectURL(url)
+      })
+      return []
+    })
+    reviewPreviewsRef.current = []
+    setReviewBubbleKeys(new Set())
+  }
+
   const handleFilesChange = async (event) => {
     const picked = Array.from(event.target.files || [])
     event.target.value = ''
-    if (!picked.length || resolvedMaxPhotos <= 0) return
+    if (!picked.length) return
 
-    const room = Math.max(0, resolvedMaxPhotos - pendingFiles.length)
+    // + button: user picks any file from disk (result, outfit example, …).
+    // Not primary Source slots (those come from the workspace seed).
+    const room = Math.max(0, PROMPT_HELPER_MAX_EXTRA_PHOTOS - reviewFiles.length)
     const accepted = picked.slice(0, room)
     if (!accepted.length) {
-      toast.info(`You can attach up to ${resolvedMaxPhotos} photo${resolvedMaxPhotos === 1 ? '' : 's'}`)
+      toast.info(
+        `You can attach up to ${PROMPT_HELPER_MAX_EXTRA_PHOTOS} extra photo${
+          PROMPT_HELPER_MAX_EXTRA_PHOTOS === 1 ? '' : 's'
+        }`,
+      )
       return
     }
 
-    setPendingFiles((prev) => [...prev, ...accepted])
-    setPendingPreviews((prev) => [
-      ...prev,
-      ...accepted.map((file) => URL.createObjectURL(file)),
-    ])
+    const nextPreviews = accepted.map((file) => URL.createObjectURL(file))
+    setReviewFiles((prev) => [...prev, ...accepted])
+    setReviewPreviews((prev) => [...prev, ...nextPreviews])
+    setReviewBubbleKeys((prev) => {
+      const next = new Set(prev)
+      accepted.forEach((file) => next.add(imageCheckKey(file)))
+      return next
+    })
     await Promise.all(accepted.map((file) => runPhotoCheck(file)))
   }
 
   const removePendingAt = (index) => {
+    const removedFile = pendingFiles[index]
+    const removedKey = removedFile ? imageCheckKey(removedFile) : ''
     setPendingFiles((prev) => prev.filter((_, i) => i !== index))
     setPendingPreviews((prev) => {
       const next = [...prev]
@@ -143,6 +373,32 @@ export default function PromptHelperModal({
       if (removed) URL.revokeObjectURL(removed)
       return next
     })
+    if (removedKey) {
+      setComposerVisibleKeys((prev) => {
+        const next = new Set(prev)
+        next.delete(removedKey)
+        return next
+      })
+    }
+  }
+
+  const removeReviewAt = (index) => {
+    const removedFile = reviewFiles[index]
+    const removedKey = removedFile ? imageCheckKey(removedFile) : ''
+    setReviewFiles((prev) => prev.filter((_, i) => i !== index))
+    setReviewPreviews((prev) => {
+      const next = [...prev]
+      const [removed] = next.splice(index, 1)
+      if (removed) URL.revokeObjectURL(removed)
+      return next
+    })
+    if (removedKey) {
+      setReviewBubbleKeys((prev) => {
+        const next = new Set(prev)
+        next.delete(removedKey)
+        return next
+      })
+    }
   }
 
   const handleSend = async () => {
@@ -164,23 +420,82 @@ export default function PromptHelperModal({
 
     const history = messages.map((item) => ({
       role: item.role,
-      text: item.text,
+      text: toPromptHelperHistoryText(item),
     }))
-    const photosForRequest = [...pendingFiles]
-    const previewUrls = [...pendingPreviews]
+    // Session (primary) every turn + one-shot extra photos for this ask only.
+    const extrasForRequest = [...reviewFiles]
+    const extraPreviewsForRequest = [...reviewPreviews]
+    const photosForRequest = [...pendingFiles, ...extrasForRequest]
+    const photoLabelsForRequest = [
+      ...pendingFiles.map((_, index) => labelForPendingIndex(index)),
+      ...extrasForRequest.map(() => PROMPT_HELPER_EXTRA_PHOTO_LABEL),
+    ]
+    const visibleComposerEntries = pendingFiles
+      .map((file, index) => ({
+        file,
+        index,
+        key: imageCheckKey(file),
+        src: pendingPreviews[index],
+        label: labelForPendingIndex(index),
+      }))
+      .filter((entry) => entry.src && composerVisibleKeys.has(entry.key))
+    const visibleReviewEntries = extrasForRequest
+      .map((file, index) => ({
+        file,
+        index,
+        key: imageCheckKey(file),
+        src: extraPreviewsForRequest[index],
+        label: PROMPT_HELPER_EXTRA_PHOTO_LABEL,
+      }))
+      .filter((entry) => entry.src && reviewBubbleKeys.has(entry.key))
+    const isFirstUserTurn = !messages.some((item) => item.role === 'user')
+    // Show photos in the chat bubble only when newly attached this turn.
+    const bubblePhotoUrls = [
+      ...(isFirstUserTurn && resolvedContextUrl ? [resolvedContextUrl] : []),
+      ...visibleComposerEntries.map((entry) => entry.src),
+      ...visibleReviewEntries.map((entry) => entry.src),
+    ]
+    const bubblePhotoLabels = [
+      ...(isFirstUserTurn && resolvedContextUrl ? [resolvedContextLabel] : []),
+      ...visibleComposerEntries.map((entry) => entry.label),
+      ...visibleReviewEntries.map((entry) => entry.label),
+    ]
 
     const userMessage = {
       id: `u-${Date.now()}`,
       role: 'user',
       text,
-      photoUrls: previewUrls,
+      photoUrls: bubblePhotoUrls,
+      photoLabels: bubblePhotoLabels,
     }
 
     setMessages((prev) => [...prev, userMessage])
     setDraft('')
-    setPendingFiles([])
-    setPendingPreviews([])
+    setComposerVisibleKeys(new Set())
     if (fileInputRef.current) fileInputRef.current.value = ''
+
+    // Local spam gate: after N steered off-topic replies, do not call the API.
+    if (
+      countPromptHelperOfftopicReplies(messages) >=
+      PROMPT_HELPER_MAX_OFFTOPIC_REPLIES
+    ) {
+      // Still drop one-shot extras - no follow-up turn will need them.
+      clearExtraPhotos(userMessage.photoUrls)
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          kind: 'chat',
+          offtopic: false,
+          systemBlock: true,
+          text: PROMPT_HELPER_SPAM_BLOCK_MESSAGE,
+          photoUrls: [],
+        },
+      ])
+      return
+    }
+
     setLoading(true)
 
     try {
@@ -191,28 +506,42 @@ export default function PromptHelperModal({
         modeId,
         durationSeconds,
         photos: photosForRequest,
+        photoLabels: photoLabelsForRequest,
+        contextImageUrl: resolvedContextUrl,
+        contextImageLabel: resolvedContextLabel,
       })
-      const reply = String(data?.reply || '').trim()
-      if (!reply) throw new Error('Empty reply')
+      const parsed = parsePromptHelperReply(data?.reply)
+      if (!parsed.text) {
+        throw new Error('Prompt helper returned an empty reply')
+      }
       setMessages((prev) => [
         ...prev,
         {
           id: `a-${Date.now()}`,
           role: 'assistant',
-          text: reply,
+          kind: parsed.kind,
+          offtopic: Boolean(parsed.offtopic),
+          text: parsed.text,
           photoUrls: [],
         },
       ])
+      // One-shot: do not keep extra disk photos after the Helper answers.
+      clearExtraPhotos(userMessage.photoUrls)
     } catch (error) {
+      const apiMessage = String(error?.response?.data?.message || '').trim()
       toast.error(
-        error?.response?.data?.message ||
-          error?.message ||
-          'Could not write a prompt',
+        apiMessage === 'Prompt helper returned an empty reply'
+          ? 'Helper had nothing useful to say - try asking what you want to change, or how this mode works.'
+          : apiMessage ||
+              error?.message ||
+              'Could not write a prompt',
       )
       setMessages((prev) => prev.filter((item) => item.id !== userMessage.id))
       setDraft(text)
-      setPendingFiles(photosForRequest)
-      setPendingPreviews(previewUrls)
+      // Keep extras in composer so the user can retry the same ask.
+      setReviewBubbleKeys(
+        new Set(extrasForRequest.map((file) => imageCheckKey(file))),
+      )
     } finally {
       setLoading(false)
     }
@@ -220,20 +549,25 @@ export default function PromptHelperModal({
 
   const latestAssistantPrompt = [...messages]
     .reverse()
-    .find((item) => item.role === 'assistant' && String(item.text || '').trim())
+    .find(
+      (item) =>
+        item.role === 'assistant' &&
+        item.kind !== 'chat' &&
+        String(item.text || '').trim(),
+    )
 
   const clearHistory = () => {
     messages.forEach((item) => revokeUrls(item.photoUrls || []))
     setMessages([])
     setDraft('')
-    setPendingFiles([])
-    setPendingPreviews((prev) => {
-      revokeUrls(prev)
-      return []
-    })
-    setImageChecks({})
     setLoading(false)
     if (fileInputRef.current) fileInputRef.current.value = ''
+    clearExtraPhotos()
+    // Re-seed workspace photos so the face/refs stay available after clear.
+    const initialFiles = (Array.isArray(seedFiles) ? seedFiles : [])
+      .filter(Boolean)
+      .slice(0, resolvedMaxPhotos)
+    applySessionPhotos(initialFiles, { showInComposer: true })
   }
 
   if (!open) return null
@@ -254,11 +588,18 @@ export default function PromptHelperModal({
               className="mt-1"
             >
               {modeTitle}. Describe what you want - I will draft a ready prompt
-              {resolvedMaxPhotos > 0 ? ', with optional photo refs' : ''}.
+              {resolvedContextUrl
+                ? '. Template look is attached automatically; add your source photo for hair/personal overrides.'
+                : resolvedMaxPhotos > 0
+                  ? ', with optional photo refs.'
+                  : '.'}
             </Text>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {messages.length > 0 || draft.trim() || pendingFiles.length > 0 ? (
+            {messages.length > 0 ||
+            draft.trim() ||
+            pendingFiles.length > 0 ||
+            reviewFiles.length > 0 ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -308,8 +649,12 @@ export default function PromptHelperModal({
               >
                 {item.photoUrls?.length ? (
                   <div className="mb-2 flex flex-wrap gap-2">
-                    {item.photoUrls.map((src) => (
-                      <PhotoChip key={src} src={src} />
+                    {item.photoUrls.map((src, index) => (
+                      <PhotoChip
+                        key={`${src}-${index}`}
+                        src={src}
+                        label={item.photoLabels?.[index] || ''}
+                      />
                     ))}
                   </div>
                 ) : null}
@@ -319,11 +664,17 @@ export default function PromptHelperModal({
                   color="white"
                   caseMode="sentence"
                   className="whitespace-pre-wrap"
-                  translate={false}
+                  translate={
+                    // Fixed English system copy (spam block) - site translation.
+                    // Live Helper chat already matches the user language.
+                    item.role === 'assistant' &&
+                    item.kind === 'chat' &&
+                    Boolean(item.systemBlock)
+                  }
                 >
                   {item.text}
                 </Text>
-                {item.role === 'assistant' ? (
+                {item.role === 'assistant' && item.kind !== 'chat' ? (
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button
                       type="button"
@@ -369,32 +720,51 @@ export default function PromptHelperModal({
         </div>
 
         <div className="border-t border-white/8 px-5 py-4">
-          {pendingPreviews.length ? (
+          {showComposerContextChip ||
+          composerPhotoEntries.length ||
+          reviewPhotoEntries.length ? (
             <div className="mb-3 flex flex-wrap gap-2">
-              {pendingPreviews.map((src, index) => (
+              {showComposerContextChip ? (
                 <PhotoChip
-                  key={`${src}-${index}`}
-                  src={src}
-                  onRemove={() => removePendingAt(index)}
+                  src={resolvedContextUrl}
+                  label={resolvedContextLabel}
+                  alt={resolvedContextLabel}
+                />
+              ) : null}
+              {composerPhotoEntries.map((entry) => (
+                <PhotoChip
+                  key={`session-${entry.key}-${entry.index}`}
+                  src={entry.src}
+                  label={entry.label}
+                  onRemove={() => removePendingAt(entry.index)}
+                />
+              ))}
+              {reviewPhotoEntries.map((entry) => (
+                <PhotoChip
+                  key={`review-${entry.key}-${entry.index}`}
+                  src={entry.src}
+                  label={entry.label}
+                  onRemove={() => removeReviewAt(entry.index)}
                 />
               ))}
             </div>
           ) : null}
 
           <div className="flex w-full items-center gap-2">
-            {resolvedMaxPhotos > 0 ? (
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                disabled={loading || pendingFiles.length >= resolvedMaxPhotos}
-                onClick={() => fileInputRef.current?.click()}
-                className="h-11 w-11 shrink-0 !rounded-full !px-0"
-                aria-label="Attach photos"
-              >
-                <ImagePlus size={16} />
-              </Button>
-            ) : null}
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              disabled={
+                loading || reviewFiles.length >= PROMPT_HELPER_MAX_EXTRA_PHOTOS
+              }
+              onClick={() => fileInputRef.current?.click()}
+              className="h-11 w-11 shrink-0 !rounded-full !px-0"
+              aria-label="Attach an extra photo from disk"
+              title="Attach an extra photo from disk"
+            >
+              <ImagePlus size={16} />
+            </Button>
 
             <Input
               value={draft}
@@ -447,7 +817,7 @@ export default function PromptHelperModal({
         ref={fileInputRef}
         type="file"
         accept="image/jpeg,image/png,image/webp"
-        multiple={resolvedMaxPhotos > 1}
+        multiple={PROMPT_HELPER_MAX_EXTRA_PHOTOS > 1}
         className="hidden"
         onChange={(event) => void handleFilesChange(event)}
       />

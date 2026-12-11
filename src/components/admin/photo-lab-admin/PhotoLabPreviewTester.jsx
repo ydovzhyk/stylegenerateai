@@ -7,6 +7,8 @@ import Input from '@/components/shared/input/Input'
 import Photo from '@/components/shared/photo/Photo'
 import Text from '@/components/shared/text/Text'
 import ImagePreviewModal from '@/components/shared/image-preview-modal/ImagePreviewModal'
+import PromptHelperModal from '@/components/shared/prompt-helper/PromptHelperModal'
+import PromptHelperTriggerButton from '@/components/shared/prompt-helper/PromptHelperTriggerButton'
 import PhotoLabMaskEditor, {
   PHOTO_LAB_MASK_BRUSH_SIZES,
 } from '@/components/admin/photo-lab-admin/PhotoLabMaskEditor'
@@ -238,6 +240,7 @@ export default function PhotoLabPreviewTester() {
     alt: '',
     title: '',
   })
+  const [promptHelperOpen, setPromptHelperOpen] = useState(false)
 
   const selectedMode = useMemo(() => {
     return (
@@ -253,6 +256,52 @@ export default function PhotoLabPreviewTester() {
   const isFreePromptMode = selectedModeId === FREE_PROMPT_MODE
   const isIdentityTransferMode = selectedModeId === IDENTITY_TRANSFER_MODE
   const isPhotoStylesMode = selectedModeId === PHOTO_STYLES_MODE
+
+  const promptHelperMaxPhotos = isIdentityTransferMode
+    ? IDENTITY_TRANSFER_REQUIRED_IMAGES
+    : isSmartEditMode
+      ? SMART_EDIT_MAX_TOTAL_IMAGES
+      : isFreePromptMode
+        ? FREE_PROMPT_MAX_TOTAL_IMAGES
+        : 1
+  const promptHelperSeedFiles = (() => {
+    if (isSmartEditMode || isFreePromptMode) {
+      const files = []
+      if (mainSourceFile) files.push(mainSourceFile)
+      referenceSourceFiles.forEach((file) => {
+        if (file) files.push(file)
+      })
+      return files.slice(0, promptHelperMaxPhotos)
+    }
+    if (isIdentityTransferMode) {
+      const files = []
+      if (mainSourceFile) files.push(mainSourceFile)
+      if (referenceSourceFiles[0]) files.push(referenceSourceFiles[0])
+      return files.slice(0, promptHelperMaxPhotos)
+    }
+    return mainSourceFile ? [mainSourceFile] : []
+  })()
+  const promptHelperSeedLabels = (() => {
+    if (isSmartEditMode || isFreePromptMode) {
+      return promptHelperSeedFiles.map((_, index) => `Image ${index + 1}`)
+    }
+    if (isIdentityTransferMode) {
+      return promptHelperSeedFiles.map((_, index) =>
+        index === 0 ? 'Reference photo' : 'Face photo',
+      )
+    }
+    return promptHelperSeedFiles.map(() => 'Source photo')
+  })()
+  const promptHelperNeedsPhotosFirst = (() => {
+    if (isFreePromptMode) return false
+    if (isSmartEditMode) {
+      return !mainSourceFile || referenceSourceFiles.length === 0
+    }
+    if (isIdentityTransferMode) {
+      return !mainSourceFile || !referenceSourceFiles[0]
+    }
+    return !mainSourceFile
+  })()
   const canUsePrototypeSource =
     !isEnhanceQualityMode &&
     !isRemoveObjectsMode &&
@@ -477,9 +526,10 @@ export default function PhotoLabPreviewTester() {
               },
               ...referenceSourceFiles.map((file, index) => ({
                 type: 'reference',
-                label: isSmartEditMode
-                  ? `Detail ${index + 1}`
-                  : `Reference ${index + 1}`,
+                label:
+                  isSmartEditMode || isFreePromptMode
+                    ? `Other ${index + 1}`
+                    : `Reference ${index + 1}`,
                 url: URL.createObjectURL(file),
               })),
             ]
@@ -693,7 +743,7 @@ export default function PhotoLabPreviewTester() {
 
     if (isSmartEditMode) {
       if (!referenceSourceFiles.length) {
-        setError('Smart Edit requires at least one Detail photo')
+        setError('Smart Edit requires at least one Other photo')
         return
       }
 
@@ -788,6 +838,18 @@ export default function PhotoLabPreviewTester() {
       return
     }
 
+    if (
+      (isSmartEditMode || isFreePromptMode) &&
+      !String(additionalPrompt || '').trim()
+    ) {
+      setError(
+        isFreePromptMode
+          ? 'Free Prompt template requires a user prompt'
+          : 'Smart Edit template requires a user prompt',
+      )
+      return
+    }
+
     setError('')
     setIsSavingTemplate(true)
 
@@ -809,6 +871,9 @@ export default function PhotoLabPreviewTester() {
             : gender,
       )
       formData.append('generatedImageUrl', resultPreview)
+      if (isSmartEditMode || isFreePromptMode) {
+        formData.append('prompt', String(additionalPrompt || '').trim())
+      }
 
       resolvedSourceFiles.forEach((file) => {
         formData.append('photos', file)
@@ -845,7 +910,7 @@ export default function PhotoLabPreviewTester() {
             : isRestoreColorizeMode
               ? 'Restore & Colorize uses one old photo. Pick a restored preset or upload your own source, then test restore type and quality before saving showcase templates.'
               : isSmartEditMode
-                ? 'Smart Edit uses a Main photo plus Detail photos (up to 5). Describe the change in the user prompt - required, same as the public page.'
+                ? 'Smart Edit uses a Main photo plus Other photos (up to 5). Describe the change in the user prompt - required, same as the public page.'
                 : isIdentityTransferMode
                   ? 'Identity Transfer uses a reference scene plus a face photo. Pick a scene preset and a face prototype, or upload your own photos.'
                   : isRemoveObjectsMode
@@ -1075,10 +1140,8 @@ export default function PhotoLabPreviewTester() {
                   isRestoreColorizeMode ||
                   isRemoveObjectsMode
                     ? 'Source photo'
-                    : isSmartEditMode
-                      ? 'Main + Detail photos'
-                      : isFreePromptMode
-                        ? 'Main + Other photos'
+                    : isSmartEditMode || isFreePromptMode
+                      ? 'Main + Other photos'
                       : 'Source images'}
                 </Text>
               </div>
@@ -1090,18 +1153,18 @@ export default function PhotoLabPreviewTester() {
                       {
                         key: 'main',
                         label: 'Main photo',
+                        countLabel: '',
                         uploaded: Boolean(mainSourceFile),
                         disabled: isGenerating || isSavingTemplate,
                         onClick: () => mainInputRef.current?.click(),
                       },
                       {
                         key: 'details',
-                        label:
+                        label: 'Other photos',
+                        countLabel:
                           referenceSourceFiles.length > 0
-                            ? `${isFreePromptMode ? 'Other' : 'Detail'} photos · ${referenceSourceFiles.length}/${isFreePromptMode ? FREE_PROMPT_MAX_REFERENCE_IMAGES : SMART_EDIT_MAX_REFERENCE_IMAGES}`
-                            : isFreePromptMode
-                              ? 'Other photos'
-                              : 'Detail photos',
+                            ? `${referenceSourceFiles.length}/${isFreePromptMode ? FREE_PROMPT_MAX_REFERENCE_IMAGES : SMART_EDIT_MAX_REFERENCE_IMAGES}`
+                            : '',
                         uploaded: referenceSourceFiles.length > 0,
                         disabled:
                           isGenerating ||
@@ -1119,11 +1182,11 @@ export default function PhotoLabPreviewTester() {
                         disabled={source.disabled}
                         fullWidth
                         onClick={source.onClick}
-                        className="justify-start gap-3 px-4 py-3 font-medium"
+                        className="h-auto min-h-10 justify-start gap-1.5 px-2.5 py-1.5 text-left text-[11px] font-medium leading-tight"
                         leftIcon={
                           <span
                             aria-hidden
-                            className={`h-4 w-4 shrink-0 rounded-full border ${
+                            className={`h-3.5 w-3.5 shrink-0 rounded-full border ${
                               source.uploaded
                                 ? 'border-primary bg-primary shadow-[inset_0_0_0_3px_#12141c]'
                                 : 'border-white/40 bg-transparent'
@@ -1131,7 +1194,16 @@ export default function PhotoLabPreviewTester() {
                           />
                         }
                       >
-                        {source.label}
+                        <span className="block min-w-0 text-left leading-tight">
+                          <span className="block break-words">
+                            {source.label}
+                          </span>
+                          {source.countLabel ? (
+                            <span className="block tabular-nums opacity-90">
+                              {source.countLabel}
+                            </span>
+                          ) : null}
+                        </span>
                       </Button>
                     ))}
                   </div>
@@ -1145,7 +1217,7 @@ export default function PhotoLabPreviewTester() {
                     variant="secondary"
                     onClick={() => mainInputRef.current?.click()}
                     disabled={isGenerating || isSavingTemplate}
-                    className="w-full"
+                    className="h-auto min-h-10 w-full justify-start px-2.5 py-1.5 text-left text-[11px] font-medium leading-tight"
                   >
                     {isEnhanceQualityMode ||
                     isRestoreColorizeMode ||
@@ -1168,7 +1240,7 @@ export default function PhotoLabPreviewTester() {
                         isSavingTemplate ||
                         (!isIdentityTransferMode && !mainSourceFile)
                       }
-                      className="w-full"
+                      className="h-auto min-h-10 w-full justify-start px-2.5 py-1.5 text-left text-[11px] font-medium leading-tight"
                     >
                       {isIdentityTransferMode
                         ? 'Upload Photo with your face'
@@ -1477,7 +1549,9 @@ export default function PhotoLabPreviewTester() {
                         : isRemoveObjectsMode
                           ? 'Paint over the object or distraction you want removed. The red overlay is only a guide; the server receives a precise PNG mask. You can also skip the mask and describe what to remove in the prompt below.'
                           : isSmartEditMode
-                            ? 'Showcase saves Main + Detail 1-5 on the before card as a stack, and the generated result as after.'
+                            ? 'Showcase saves Main + Other 1-5 on the before card as a stack, the user prompt for View prompt, and the generated result as after.'
+                            : isFreePromptMode
+                              ? 'Showcase saves optional Main + Other photos, the user prompt for View prompt, and the generated result as after. No-photo Free Prompt templates are allowed.'
                             : isIdentityTransferMode
                               ? 'Showcase template will save three images: Reference (before), Photo with your face (inset), and the generated result (after).'
                               : 'Main photo is sent first and used as the primary identity source. Reference photos are sent after it as supporting identity sources.'}
@@ -1494,8 +1568,8 @@ export default function PhotoLabPreviewTester() {
                     isRestoreColorizeMode ||
                     isRemoveObjectsMode
                       ? `Selected: ${mainSourceFile?.name || 'Not selected'}`
-                      : isSmartEditMode
-                        ? `Main: ${mainSourceFile?.name || 'Not selected'} · Details: ${referenceSourceFiles.length} / ${SMART_EDIT_MAX_REFERENCE_IMAGES}`
+                      : isSmartEditMode || isFreePromptMode
+                        ? `Main: ${mainSourceFile?.name || 'Not selected'} · Other: ${referenceSourceFiles.length} / ${isFreePromptMode ? FREE_PROMPT_MAX_REFERENCE_IMAGES : SMART_EDIT_MAX_REFERENCE_IMAGES}`
                         : `Main: ${mainSourceFile?.name || 'Not selected'} · References: ${referenceSourceFiles.length} / ${SMART_EDIT_MAX_REFERENCE_IMAGES}`}
                   </Text>
 
@@ -1649,7 +1723,7 @@ export default function PhotoLabPreviewTester() {
                         : isRestoreColorizeMode
                           ? 'Use one old photo for restore testing. Preset restored photos are selected above by default.'
                           : isSmartEditMode
-                            ? 'Use the buttons above - Main photo first, then Detail photos (up to 5).'
+                            ? 'Use the buttons above - Main photo first, then Other photos (up to 5).'
                             : isIdentityTransferMode
                               ? 'Image 1 = Reference scene. Image 2 = Face identity. Preset scenes are selected above by default.'
                               : 'The main photo will always be sent first. You can add up to five supporting reference photos after it.'}
@@ -1785,12 +1859,25 @@ export default function PhotoLabPreviewTester() {
           </div>
 
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <Text
+                as="p"
+                className="text-sm font-medium text-white"
+                caseMode="sentence"
+              >
+                User prompt
+              </Text>
+              <PromptHelperTriggerButton
+                disabled={isGenerating || isSavingTemplate}
+                needsPhotosFirst={promptHelperNeedsPhotosFirst}
+                onClick={() => setPromptHelperOpen(true)}
+              />
+            </div>
             <Input
               id="photo-lab-additional-prompt"
               as="textarea"
               rows={USER_PROMPT_TEXTAREA_ROWS}
               autoGrow
-              label="User prompt"
               inputClassName={USER_PROMPT_TEXTAREA_INPUT_CLASSNAME}
               placeholder={
                 isEnhanceQualityMode
@@ -1997,6 +2084,22 @@ export default function PhotoLabPreviewTester() {
         src={previewModal.src}
         alt={previewModal.alt}
         title={previewModal.title}
+      />
+
+      <PromptHelperModal
+        open={promptHelperOpen}
+        onClose={() => setPromptHelperOpen(false)}
+        productKey="photo_lab"
+        modeId={selectedMode.id}
+        modeTitle={selectedMode.title}
+        maxPhotos={promptHelperMaxPhotos}
+        seedMessage={additionalPrompt}
+        seedFiles={promptHelperSeedFiles}
+        seedFileLabels={promptHelperSeedLabels}
+        onUsePrompt={(nextPrompt) => {
+          setAdditionalPrompt(String(nextPrompt || '').trim())
+          setPromptHelperOpen(false)
+        }}
       />
     </div>
   )

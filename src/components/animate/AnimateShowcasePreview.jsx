@@ -6,11 +6,13 @@ import clsx from 'clsx'
 import { Maximize2, Trash2, Volume2, VolumeX, X } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import Text from '@/components/shared/text/Text'
+import Button from '@/components/shared/button/Button'
 import PreviewBadge from '@/components/shared/preview-badge/PreviewBadge'
 import ImagePreviewModal from '@/components/shared/image-preview-modal/ImagePreviewModal'
 import ConfirmModal from '@/components/shared/confirm-modal/ConfirmModal'
-import PromptReadMore from '@/components/shared/prompt-read-more/PromptReadMore'
+import FullPromptModal from '@/components/shared/prompt-read-more/FullPromptModal'
 import Photo from '@/components/shared/photo/Photo'
+import { useTranslate } from '@/utils/translate/translate'
 import {
   PhotoStackNavButtons,
   usePhotoStackCarousel,
@@ -216,6 +218,8 @@ export default function AnimateShowcasePreview() {
     alt: '',
     title: '',
   })
+  const [promptOpen, setPromptOpen] = useState(false)
+  const viewPromptLabel = useTranslate('View prompt', { caseMode: 'sentence' })
 
   useEffect(() => {
     let cancelled = false
@@ -270,11 +274,16 @@ export default function AnimateShowcasePreview() {
     return templates[activeIndex % templates.length] || templates[0]
   }, [activeIndex, templates])
 
+  const featuredPrompt = String(featured?.prompt || '').trim()
   const highlightedModeId =
     pinnedModeId || featured?.mode || ANIMATE_MODES[0].id
   const modeMeta = getModeMeta(highlightedModeId)
   const contentKey = `${featured?._id || featured?.resultVideoUrl || 'empty'}-${activeIndex}`
   const hasVideo = Boolean(featured?.resultVideoUrl)
+
+  useEffect(() => {
+    setPromptOpen(false)
+  }, [featured?._id, featured?.resultVideoUrl])
   // Rotate across the whole showcase, not only the currently pinned mode list.
   const canRotatePlaylist = fullPlaylist.length > 1
   const referenceUrls = useMemo(() => {
@@ -656,44 +665,31 @@ export default function AnimateShowcasePreview() {
               live preview
             </Text>
 
-            <AnimatePresence initial={false} mode="wait">
-              <motion.div
-                key={`copy-${contentKey}`}
-                initial={
-                  reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }
-                }
-                animate={
-                  reducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }
-                }
-                exit={
-                  reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }
-                }
-                transition={{
-                  duration: reducedMotion ? 0.1 : 0.55,
-                  ease: MOTION_EASE,
-                }}
-              >
-                <Text as="h2" variant="h2" color="white" caseMode="sentence">
-                  {featured?.title || modeMeta.title || FALLBACK.title}
-                </Text>
-                <PromptReadMore
-                  prompt={
-                    featured?.prompt ||
-                    modeMeta.description ||
-                    FALLBACK.description
-                  }
-                  label=""
-                  modalTitle={
-                    featured?.title
-                      ? `${featured.title} · prompt`
-                      : 'Full prompt'
-                  }
-                  clampLines={6}
-                  className="mt-3 max-w-xl"
-                  textClassName="leading-6"
-                />
-              </motion.div>
-            </AnimatePresence>
+            <Text as="h2" variant="h2" color="white" caseMode="sentence">
+              {modeMeta.title || FALLBACK.title}
+            </Text>
+            <Text
+              as="p"
+              variant="body-sm"
+              color="muted"
+              caseMode="sentence"
+              className="mt-3 max-w-xl leading-6"
+            >
+              {modeMeta.description || FALLBACK.description}
+            </Text>
+            {featuredPrompt ? (
+              <div className="mt-5">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setPromptOpen(true)}
+                  className="rounded-full"
+                >
+                  {viewPromptLabel}
+                </Button>
+              </div>
+            ) : null}
           </div>
 
           <div className="mt-5 flex flex-wrap gap-2 lg:mt-0 lg:pt-5">
@@ -861,6 +857,15 @@ export default function AnimateShowcasePreview() {
         src={previewModal.src}
         alt={previewModal.alt}
         title={previewModal.title}
+      />
+
+      <FullPromptModal
+        open={promptOpen}
+        title={
+          featured?.title ? `${featured.title} · prompt` : 'Full prompt'
+        }
+        prompt={featuredPrompt}
+        onClose={() => setPromptOpen(false)}
       />
 
       {isVideoFullscreen && featured?.resultVideoUrl ? (

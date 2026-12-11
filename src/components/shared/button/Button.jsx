@@ -125,7 +125,7 @@ export default function Button({
       ) : (
         <>
           <SideVisual icon={leftIcon} image={leftImage} alt={leftImageAlt} />
-          {content ? <span>{content}</span> : null}
+          {content ? <span className="min-w-0">{content}</span> : null}
           <SideVisual icon={rightIcon} image={rightImage} alt={rightImageAlt} />
         </>
       )}

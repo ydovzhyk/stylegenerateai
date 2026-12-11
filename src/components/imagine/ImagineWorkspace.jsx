@@ -15,6 +15,7 @@ import ExportSizeSelect from '@/components/shared/ai-image-workspace/ExportSizeS
 import GenerationSaveCard from '@/components/shared/ai-image-workspace/GenerationSaveCard'
 import ImagePreviewModal from '@/components/shared/image-preview-modal/ImagePreviewModal'
 import PromptHelperModal from '@/components/shared/prompt-helper/PromptHelperModal'
+import PromptHelperTriggerButton from '@/components/shared/prompt-helper/PromptHelperTriggerButton'
 import InfoHint from '@/components/shared/info-hint/InfoHint'
 import Photo from '@/components/shared/photo/Photo'
 import {
@@ -874,17 +875,11 @@ export default function ImagineWorkspace({ mode }) {
                     >
                       User prompt
                     </Text>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
+                    <PromptHelperTriggerButton
                       disabled={isGenerating}
+                      needsPhotosFirst={isHome && !placeFile}
                       onClick={() => setPromptHelperOpen(true)}
-                      className="shrink-0 gap-1.5"
-                      leftIcon={<Sparkles size={14} />}
-                    >
-                      Help with prompt
-                    </Button>
+                    />
                   </div>
                   <Input
                     id="imagine-prompt"

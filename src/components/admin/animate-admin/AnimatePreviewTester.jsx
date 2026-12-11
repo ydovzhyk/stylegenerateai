@@ -3,13 +3,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import clsx from 'clsx'
-import { ImagePlus, Loader2, Maximize2 } from 'lucide-react'
+import { ImagePlus, Loader2, Maximize2, Music2 } from 'lucide-react'
 import Text from '@/components/shared/text/Text'
 import Button from '@/components/shared/button/Button'
 import Input from '@/components/shared/input/Input'
 import Select from '@/components/shared/select/Select'
 import Photo from '@/components/shared/photo/Photo'
 import ImagePreviewModal from '@/components/shared/image-preview-modal/ImagePreviewModal'
+import PromptHelperModal from '@/components/shared/prompt-helper/PromptHelperModal'
+import PromptHelperTriggerButton from '@/components/shared/prompt-helper/PromptHelperTriggerButton'
 import CompactAudioPlayer from '@/components/shared/compact-audio-player/CompactAudioPlayer'
 import InfoHint from '@/components/shared/info-hint/InfoHint'
 import { PHOTO_OVERLAY_TEXT_OUTLINE } from '@/components/shared/preview-badge/PreviewBadge'
@@ -32,8 +34,16 @@ import {
   getAnimateResolutionsForModel,
 } from '@/constants/animate'
 import {
+  USER_PROMPT_EDITOR_CLASSNAME,
+  USER_PROMPT_INPUT_GROUP_CLASSNAME,
   USER_PROMPT_TEXTAREA_INPUT_CLASSNAME,
   USER_PROMPT_TEXTAREA_ROWS,
+  WORKSPACE_PREP_BODY_CLASSNAME,
+  WORKSPACE_PREP_FRAME_CLASSNAME,
+  WORKSPACE_PREP_OPTIONS_ATTR,
+  WORKSPACE_PREP_OPTIONS_CLASSNAME,
+  WORKSPACE_PREP_PROMPT_ATTR,
+  WORKSPACE_PREP_SETTINGS_CLASSNAME,
 } from '@/constants/user-prompt'
 import {
   axiosCreateAnimateTemplate,
@@ -93,6 +103,7 @@ export default function AnimatePreviewTester() {
   const visitorId = useSelector(getVisitorId)
   const photoInputRef = useRef(null)
   const referencesInputRef = useRef(null)
+  const referencesReplaceModeRef = useRef(false)
   const musicInputRef = useRef(null)
   const { config, provider, providerLabel, reload, applyConfig } =
     useAnimateGenerationConfig()
@@ -128,11 +139,15 @@ export default function AnimatePreviewTester() {
     alt: '',
     title: '',
   })
+  const [promptHelperOpen, setPromptHelperOpen] = useState(false)
 
   const selectedMode =
     ANIMATE_MODES.find((mode) => mode.id === selectedModeId) || ANIMATE_MODES[0]
   const isPromptRefs = selectedMode.id === 'prompt_refs'
   const busy = isGenerating || isSavingTemplate || isSavingProvider
+  const promptHelperNeedsPhotosFirst = isPromptRefs
+    ? referenceFiles.length === 0
+    : !photoFile
 
   const photoUrl = useObjectUrl(photoFile)
   const musicUrl = useObjectUrl(musicFile)
@@ -349,17 +364,28 @@ export default function AnimatePreviewTester() {
   const handleReferencesChange = async (event) => {
     const picked = Array.from(event.target.files || [])
     event.target.value = ''
+    const replace = referencesReplaceModeRef.current
+    referencesReplaceModeRef.current = false
     if (!picked.length) return
 
-    const room = Math.max(0, MAX_PROMPT_REFS - referenceFiles.length)
-    const accepted = picked.slice(0, room)
+    const accepted = replace
+      ? picked.slice(0, MAX_PROMPT_REFS)
+      : picked.slice(0, Math.max(0, MAX_PROMPT_REFS - referenceFiles.length))
     if (!accepted.length) return
 
-    setReferenceFiles((prev) => [...prev, ...accepted])
-    setReferencePreviews((prev) => [
-      ...prev,
-      ...accepted.map((file) => URL.createObjectURL(file)),
-    ])
+    if (replace) {
+      setReferencePreviews((prev) => {
+        revokePreviewUrls(prev)
+        return accepted.map((file) => URL.createObjectURL(file))
+      })
+      setReferenceFiles(accepted)
+    } else {
+      setReferenceFiles((prev) => [...prev, ...accepted])
+      setReferencePreviews((prev) => [
+        ...prev,
+        ...accepted.map((file) => URL.createObjectURL(file)),
+      ])
+    }
     setResultPreview('')
     setResultMeta(null)
     setError('')
@@ -630,247 +656,238 @@ export default function AnimatePreviewTester() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <Select
-                id="admin-animate-model"
-                label="Video model"
-                options={modelOptions}
-                value={modelOptions.find((item) => item.value === model) || null}
-                onChange={(option) => {
-                  if (!option?.value) return
-                  const nextModel = option.value
-                  setModel(nextModel)
-                  const nextResolutions = getAnimateResolutionsForModel(
-                    nextModel,
-                    config,
-                  )
-                  setResolution(
-                    nextResolutions[0]?.id || DEFAULT_ANIMATE_RESOLUTION,
-                  )
-                  const nextDurations = getAnimateDurationsForModel(
-                    nextModel,
-                    config,
-                  )
-                  if (!nextDurations.some((item) => item.value === duration)) {
-                    setDuration(
-                      nextDurations[0]?.value ||
-                        String(DEFAULT_ANIMATE_DURATION),
-                    )
-                  }
-                }}
-                isDisabled={busy}
-                isSearchable={false}
-                isClearable={false}
-                hideHelp
-              />
+          <div className={WORKSPACE_PREP_FRAME_CLASSNAME}>
+            <div className={WORKSPACE_PREP_BODY_CLASSNAME}>
+              <div
+                className={clsx(
+                  WORKSPACE_PREP_SETTINGS_CLASSNAME,
+                  'flex flex-col gap-4',
+                )}
+              >
+                <div className="grid grid-cols-2 gap-3">
+                  <Select
+                    id="admin-animate-model"
+                    label="Video model"
+                    options={modelOptions}
+                    value={
+                      modelOptions.find((item) => item.value === model) || null
+                    }
+                    onChange={(option) => {
+                      if (!option?.value) return
+                      const nextModel = option.value
+                      setModel(nextModel)
+                      const nextResolutions = getAnimateResolutionsForModel(
+                        nextModel,
+                        config,
+                      )
+                      setResolution(
+                        nextResolutions[0]?.id || DEFAULT_ANIMATE_RESOLUTION,
+                      )
+                      const nextDurations = getAnimateDurationsForModel(
+                        nextModel,
+                        config,
+                      )
+                      if (
+                        !nextDurations.some((item) => item.value === duration)
+                      ) {
+                        setDuration(
+                          nextDurations[0]?.value ||
+                            String(DEFAULT_ANIMATE_DURATION),
+                        )
+                      }
+                    }}
+                    isDisabled={busy}
+                    isSearchable={false}
+                    isClearable={false}
+                    hideHelp
+                  />
 
-              <Select
-                id="admin-animate-duration"
-                label="Duration"
-                options={durationOptions}
-                value={
-                  durationOptions.find((item) => item.value === duration) || null
-                }
-                onChange={(option) => {
-                  if (!option?.value) return
-                  setDuration(option.value)
-                }}
-                isDisabled={busy}
-                isSearchable={false}
-                isClearable={false}
-                hideHelp
-              />
+                  <Select
+                    id="admin-animate-duration"
+                    label="Duration"
+                    options={durationOptions}
+                    value={
+                      durationOptions.find((item) => item.value === duration) ||
+                      null
+                    }
+                    onChange={(option) => {
+                      if (!option?.value) return
+                      setDuration(option.value)
+                    }}
+                    isDisabled={busy}
+                    isSearchable={false}
+                    isClearable={false}
+                    hideHelp
+                  />
 
-              <Select
-                id="admin-animate-resolution"
-                label="Resolution"
-                options={resolutionOptions}
-                value={
-                  resolutionOptions.find((item) => item.value === resolution) ||
-                  null
-                }
-                onChange={(option) => {
-                  if (!option?.value) return
-                  setResolution(option.value)
-                }}
-                isDisabled={busy || resolutionOptions.length <= 1}
-                isSearchable={false}
-                isClearable={false}
-                hideHelp
-              />
+                  <Select
+                    id="admin-animate-resolution"
+                    label="Resolution"
+                    options={resolutionOptions}
+                    value={
+                      resolutionOptions.find(
+                        (item) => item.value === resolution,
+                      ) || null
+                    }
+                    onChange={(option) => {
+                      if (!option?.value) return
+                      setResolution(option.value)
+                    }}
+                    isDisabled={busy || resolutionOptions.length <= 1}
+                    isSearchable={false}
+                    isClearable={false}
+                    hideHelp
+                  />
 
-              {isPromptRefs ? (
-                <Select
-                  id="admin-animate-aspect-ratio"
-                  label="Aspect ratio"
-                  options={aspectRatioOptions}
-                  value={
-                    aspectRatioOptions.find(
-                      (item) => item.value === aspectRatio,
-                    ) || null
-                  }
-                  onChange={(option) => {
-                    if (!option?.value) return
-                    setAspectRatio(option.value)
-                  }}
-                  isDisabled={busy}
-                  isSearchable={false}
-                  isClearable={false}
-                  hideHelp
-                />
-              ) : null}
-            </div>
+                  {isPromptRefs ? (
+                    <Select
+                      id="admin-animate-aspect-ratio"
+                      label="Aspect ratio"
+                      options={aspectRatioOptions}
+                      value={
+                        aspectRatioOptions.find(
+                          (item) => item.value === aspectRatio,
+                        ) || null
+                      }
+                      onChange={(option) => {
+                        if (!option?.value) return
+                        setAspectRatio(option.value)
+                      }}
+                      isDisabled={busy}
+                      isSearchable={false}
+                      isClearable={false}
+                      hideHelp
+                    />
+                  ) : null}
+                </div>
+              </div>
 
-            {isPromptRefs ? (
-              <div className="overflow-visible">
-                <div className="flex flex-col gap-2">
+              <div
+                {...{ [WORKSPACE_PREP_OPTIONS_ATTR]: '' }}
+                className={WORKSPACE_PREP_OPTIONS_CLASSNAME}
+              >
+                <div className="shrink-0 space-y-3">
+                  <Text
+                    as="p"
+                    variant="caption"
+                    color="soft"
+                    caseMode="sentence"
+                  >
+                    Optional music
+                  </Text>
                   <Button
                     type="button"
                     variant="secondary"
                     size="md"
-                    shape="soft"
-                    active={referenceFiles.length > 0}
-                    disabled={busy || referenceFiles.length >= MAX_PROMPT_REFS}
-                    fullWidth
-                    onClick={() => referencesInputRef.current?.click()}
-                    className="h-10 min-h-10 justify-start gap-3 px-4 font-medium"
-                    leftIcon={
-                      <span
-                        aria-hidden
-                        className={clsx(
-                          'h-4 w-4 shrink-0 rounded-full border',
-                          referenceFiles.length > 0
-                            ? 'border-primary bg-primary shadow-[inset_0_0_0_3px_#12141c]'
-                            : 'border-white/40 bg-transparent',
-                        )}
-                      />
-                    }
+                    onClick={() => musicInputRef.current?.click()}
+                    disabled={busy}
+                    className="h-10 min-h-10 w-full justify-start gap-3"
+                    leftIcon={<Music2 size={16} />}
                   >
-                    {referenceFiles.length > 0
-                      ? `Reference photos · ${referenceFiles.length}/${MAX_PROMPT_REFS}`
-                      : 'Reference photos'}
+                    {musicFile ? musicFile.name : 'Upload music track'}
                   </Button>
-                  {referenceFiles.length ? (
+                  {musicUrl ? <CompactAudioPlayer src={musicUrl} /> : null}
+                  <div>
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                      <label
+                        htmlFor="admin-animate-music-start"
+                        className="text-sm font-medium text-foreground-soft"
+                      >
+                        Music start (seconds)
+                      </label>
+                      <InfoHint
+                        placement="top"
+                        align="end"
+                        widthClassName="w-[260px]"
+                        label="Music start hint"
+                        text="No need to crop the file yourself. Set where the track should begin in the video (0 = from the start). Example: 32 starts at 0:32. The mix then loops or trims to the clip length."
+                      />
+                    </div>
+                    <Input
+                      id="admin-animate-music-start"
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      value={musicStartSeconds}
+                      onChange={(event) => {
+                        const next = event.target.value
+                        if (next === '') {
+                          setMusicStartSeconds('')
+                          return
+                        }
+                        const parsed = Number(next)
+                        if (!Number.isFinite(parsed) || parsed < 0) return
+                        setMusicStartSeconds(String(parsed))
+                      }}
+                      disabled={busy || !musicFile}
+                      inputClassName="!h-10 !min-h-10 !rounded-full !py-0"
+                      helpClassName="hidden"
+                    />
+                  </div>
+                  {musicFile ? (
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
                       disabled={busy}
-                      onClick={clearReferencePhotos}
+                      onClick={() => {
+                        setMusicFile(null)
+                        setMusicStartSeconds('0')
+                      }}
                       className="justify-start"
                     >
-                      Clear reference photos
+                      Clear music
                     </Button>
                   ) : null}
                 </div>
-              </div>
-            ) : (
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                onClick={() => photoInputRef.current?.click()}
-                disabled={busy}
-                fullWidth
-                className="h-10 min-h-10"
-              >
-                {photoFile ? 'Change source photo' : 'Upload source photo'}
-              </Button>
-            )}
 
-            <Button
-              type="button"
-              variant="secondary"
-              size="md"
-              onClick={() => musicInputRef.current?.click()}
-              disabled={busy}
-              fullWidth
-              className="h-10 min-h-10 w-full justify-start gap-3"
-            >
-              {musicFile ? musicFile.name : 'Optional music'}
-            </Button>
-            {musicUrl ? (
-              <CompactAudioPlayer src={musicUrl} />
-            ) : null}
-            <div>
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <label
-                  htmlFor="admin-animate-music-start"
-                  className="text-sm font-medium text-foreground-soft"
+                <div
+                  {...{ [WORKSPACE_PREP_PROMPT_ATTR]: '' }}
+                  className={USER_PROMPT_EDITOR_CLASSNAME}
                 >
-                  Music start (seconds)
-                </label>
-                <InfoHint
-                  placement="top"
-                  align="end"
-                  widthClassName="w-[260px]"
-                  label="Music start hint"
-                  text="No need to crop the file yourself. Set where the track should begin in the video (0 = from the start). Example: 32 starts at 0:32. The mix then loops or trims to the clip length."
-                />
+                  <div className="mb-2 flex items-center justify-between gap-3 shrink-0">
+                    <Text
+                      as="p"
+                      className="text-lg font-semibold text-white md:text-xl"
+                      caseMode="sentence"
+                    >
+                      {isPromptRefs ? 'Scene prompt' : 'Motion prompt'}
+                    </Text>
+                    <PromptHelperTriggerButton
+                      disabled={busy}
+                      needsPhotosFirst={promptHelperNeedsPhotosFirst}
+                      onClick={() => setPromptHelperOpen(true)}
+                    />
+                  </div>
+                  <Input
+                    as="textarea"
+                    rows={USER_PROMPT_TEXTAREA_ROWS}
+                    autoGrow
+                    fillHeight
+                    placeholder={selectedMode.promptPlaceholder}
+                    value={prompt}
+                    onChange={(event) => setPrompt(event.target.value)}
+                    disabled={busy}
+                    caseMode="sentence"
+                    className={USER_PROMPT_INPUT_GROUP_CLASSNAME}
+                    inputClassName={USER_PROMPT_TEXTAREA_INPUT_CLASSNAME}
+                    helpClassName="hidden"
+                  />
+                </div>
               </div>
-              <Input
-                id="admin-animate-music-start"
-                type="number"
-                min="0"
-                step="0.1"
-                value={musicStartSeconds}
-                onChange={(event) => {
-                  const next = event.target.value
-                  if (next === '') {
-                    setMusicStartSeconds('')
-                    return
-                  }
-                  const parsed = Number(next)
-                  if (!Number.isFinite(parsed) || parsed < 0) return
-                  setMusicStartSeconds(String(parsed))
-                }}
-                disabled={busy || !musicFile}
-                inputClassName="!h-10 !min-h-10 !rounded-full !py-0"
-                helpClassName="hidden"
-              />
             </div>
-            {musicFile ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={busy}
-                onClick={() => {
-                  setMusicFile(null)
-                  setMusicStartSeconds('0')
-                }}
-                className="justify-start"
-              >
-                Clear music
-              </Button>
-            ) : null}
-
-            <Input
-              as="textarea"
-              rows={USER_PROMPT_TEXTAREA_ROWS}
-              autoGrow
-              label={isPromptRefs ? 'Scene prompt' : 'Motion prompt'}
-              placeholder={selectedMode.promptPlaceholder}
-              value={prompt}
-              onChange={(event) => setPrompt(event.target.value)}
-              disabled={busy}
-              caseMode="sentence"
-              inputClassName={USER_PROMPT_TEXTAREA_INPUT_CLASSNAME}
-              helpClassName="hidden"
-            />
-
-            <Button
-              type="button"
-              variant="primary"
-              onClick={handleGenerate}
-              loading={isGenerating}
-              disabled={!canGenerate}
-              fullWidth
-            >
-              Generate video
-            </Button>
           </div>
+
+          <Button
+            type="button"
+            variant="primary"
+            onClick={handleGenerate}
+            loading={isGenerating}
+            disabled={!canGenerate}
+            fullWidth
+          >
+            Generate video
+          </Button>
 
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 space-y-3">
             <Input
@@ -977,124 +994,197 @@ export default function AnimatePreviewTester() {
                   }
 
                   return (
-                    <div
-                      className={clsx(PREVIEW_FRAME_CLASS, 'border-white/10')}
-                    >
-                      <Photo
-                        src={displaySrc}
-                        alt=""
-                        aria-hidden="true"
-                        fill
-                        sizes="(max-width: 1024px) 90vw, 420px"
-                        className="scale-110 object-[center_18%] opacity-25 blur-2xl"
-                      />
-                      <div className="absolute inset-0 bg-black/20" />
-                      <Photo
-                        src={displaySrc}
-                        alt={eyebrow}
-                        fill
-                        sizes="(max-width: 1024px) 90vw, 420px"
-                        className="z-[1] object-[center_18%] transition duration-700 group-hover:scale-[1.018]"
-                      />
-
-                      {hasExtras ? (
-                        <>
-                          <PhotoStackNavButtons
-                            canGoLeft={canGoLeft}
-                            canGoRight={canGoRight}
-                            onLeft={goLeft}
-                            onRight={goRight}
-                          />
-                          <PhotoStackDetailCards stackSrcs={stackSrcs} />
-                        </>
-                      ) : null}
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          openImagePreview({
-                            src: displaySrc,
-                            alt: eyebrow,
-                            title,
-                          })
-                        }
-                        className="absolute right-3 top-3 z-[3] hidden h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/30 text-white/80 opacity-0 backdrop-blur-md transition hover:bg-black/40 hover:text-white group-hover:opacity-100 lg:inline-flex"
-                        aria-label="Open image preview"
+                    <>
+                      <div
+                        className={clsx(PREVIEW_FRAME_CLASS, 'border-white/10')}
                       >
-                        <Maximize2 size={15} />
-                      </button>
+                        <Photo
+                          src={displaySrc}
+                          alt=""
+                          aria-hidden="true"
+                          fill
+                          sizes="(max-width: 1024px) 90vw, 420px"
+                          className="scale-110 object-[center_18%] opacity-25 blur-2xl"
+                        />
+                        <div className="absolute inset-0 bg-black/20" />
+                        <Photo
+                          src={displaySrc}
+                          alt={eyebrow}
+                          fill
+                          sizes="(max-width: 1024px) 90vw, 420px"
+                          className="z-[1] object-[center_18%] transition duration-700 group-hover:scale-[1.018]"
+                        />
 
-                      <div className="absolute inset-x-0 bottom-0 z-[2] bg-gradient-to-t from-black/80 via-black/45 to-transparent p-4">
-                        <Text
-                          as="p"
-                          variant="caption"
-                          color="soft"
-                          caseMode="sentence"
-                          className={PHOTO_OVERLAY_TEXT_OUTLINE}
-                        >
-                          {eyebrow}
-                        </Text>
-                        <Text
-                          as="p"
-                          variant="body"
-                          color="white"
-                          translate={false}
-                          className={clsx(
-                            'mt-1 line-clamp-1',
-                            PHOTO_OVERLAY_TEXT_OUTLINE,
-                          )}
-                        >
-                          {title}
-                        </Text>
-                        {referenceFiles.length < MAX_PROMPT_REFS ? (
-                          <div className="mt-3">
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              disabled={busy}
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                referencesInputRef.current?.click()
-                              }}
-                              className="h-[38px] rounded-full border-white/10 bg-white/[0.08] px-5 hover:bg-white/[0.12]"
-                            >
-                              Add photo
-                            </Button>
-                          </div>
+                        {hasExtras ? (
+                          <>
+                            <PhotoStackNavButtons
+                              canGoLeft={canGoLeft}
+                              canGoRight={canGoRight}
+                              onLeft={goLeft}
+                              onRight={goRight}
+                            />
+                            <PhotoStackDetailCards stackSrcs={stackSrcs} />
+                          </>
                         ) : null}
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openImagePreview({
+                              src: displaySrc,
+                              alt: eyebrow,
+                              title,
+                            })
+                          }
+                          className="absolute right-3 top-3 z-[3] hidden h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/30 text-white/80 opacity-0 backdrop-blur-md transition hover:bg-black/40 hover:text-white group-hover:opacity-100 lg:inline-flex"
+                          aria-label="Open image preview"
+                        >
+                          <Maximize2 size={15} />
+                        </button>
+
+                        <div className="absolute inset-x-0 bottom-0 z-[2] bg-gradient-to-t from-black/80 via-black/45 to-transparent p-4">
+                          <Text
+                            as="p"
+                            variant="caption"
+                            color="soft"
+                            caseMode="sentence"
+                            className={PHOTO_OVERLAY_TEXT_OUTLINE}
+                          >
+                            {eyebrow}
+                          </Text>
+                          <Text
+                            as="p"
+                            variant="body"
+                            color="white"
+                            translate={false}
+                            className={clsx(
+                              'mt-1 line-clamp-1',
+                              PHOTO_OVERLAY_TEXT_OUTLINE,
+                            )}
+                          >
+                            {title}
+                          </Text>
+                          {referenceFiles.length < MAX_PROMPT_REFS ? (
+                            <div className="mt-3">
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={busy}
+                                onClick={(event) => {
+                                  event.stopPropagation()
+                                  referencesInputRef.current?.click()
+                                }}
+                                className="h-[38px] rounded-full border-white/10 bg-white/[0.08] px-5 hover:bg-white/[0.12]"
+                              >
+                                Add photo
+                              </Button>
+                            </div>
+                          ) : null}
+                        </div>
                       </div>
-                    </div>
+                      {referenceFiles.length ? (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => {
+                              referencesReplaceModeRef.current = true
+                              referencesInputRef.current?.click()
+                            }}
+                          >
+                            Change photo
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={busy}
+                            onClick={clearReferencePhotos}
+                          >
+                            Remove
+                          </Button>
+                        </div>
+                      ) : null}
+                    </>
                   )
                 })()
               ) : (
-                <div
-                  className={clsx(
-                    PREVIEW_FRAME_CLASS,
-                    photoUrl
-                      ? 'border-white/10'
-                      : 'border-dashed border-white/15',
-                  )}
-                >
-                  {photoUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={photoUrl}
-                      alt="Source"
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center px-4 text-center">
-                      <Text
-                        as="p"
-                        variant="caption"
-                        color="muted"
-                        caseMode="sentence"
+                <>
+                  <div
+                    className={clsx(
+                      PREVIEW_FRAME_CLASS,
+                      photoUrl
+                        ? 'border-white/10'
+                        : 'border-dashed border-white/15',
+                    )}
+                  >
+                    {photoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={photoUrl}
+                        alt="Source"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => photoInputRef.current?.click()}
+                        disabled={busy}
+                        className="flex h-full w-full flex-col items-center justify-center p-5 text-center transition hover:bg-white/[0.035] disabled:opacity-60"
                       >
-                        Upload the Instagram photo to animate
-                      </Text>
+                        <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-primary-soft">
+                          <ImagePlus size={24} />
+                        </span>
+                        <Text
+                          as="span"
+                          variant="body"
+                          color="white"
+                          caseMode="sentence"
+                        >
+                          Upload Instagram photo
+                        </Text>
+                        <Text
+                          as="span"
+                          variant="caption"
+                          color="muted"
+                          caseMode="sentence"
+                          className="mt-2 max-w-[230px]"
+                        >
+                          JPG, PNG, or WEBP. This becomes the first frame of the
+                          video.
+                        </Text>
+                      </button>
+                    )}
+                  </div>
+                  {photoFile ? (
+                    <div className="mt-3 flex gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => photoInputRef.current?.click()}
+                      >
+                        Change photo
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => {
+                          setPhotoFile(null)
+                          setResultPreview('')
+                          setResultMeta(null)
+                        }}
+                      >
+                        Remove
+                      </Button>
                     </div>
-                  )}
-                </div>
+                  ) : null}
+                </>
               )}
             </div>
           </div>
@@ -1184,6 +1274,37 @@ export default function AnimatePreviewTester() {
         alt={previewModal.alt}
         title={previewModal.title}
         onClose={closeImagePreview}
+      />
+
+      <PromptHelperModal
+        open={promptHelperOpen}
+        onClose={() => setPromptHelperOpen(false)}
+        productKey="animate"
+        modeId={selectedMode.id}
+        modeTitle={selectedMode.title}
+        maxPhotos={isPromptRefs ? MAX_PROMPT_REFS : 1}
+        durationSeconds={Number(duration) || null}
+        seedMessage={prompt}
+        seedFiles={
+          isPromptRefs
+            ? referenceFiles.slice(0, MAX_PROMPT_REFS)
+            : photoFile
+              ? [photoFile]
+              : []
+        }
+        seedFileLabels={
+          isPromptRefs
+            ? referenceFiles
+                .slice(0, MAX_PROMPT_REFS)
+                .map((_, index) => `Image ${index + 1}`)
+            : photoFile
+              ? ['Source photo']
+              : []
+        }
+        onUsePrompt={(nextPrompt) => {
+          setPrompt(String(nextPrompt || '').trim())
+          setPromptHelperOpen(false)
+        }}
       />
     </div>
   )

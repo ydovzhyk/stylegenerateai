@@ -36,6 +36,28 @@ function roundZoom(value) {
   return Math.round(value * 100) / 100
 }
 
+/** Zoom so the contain-fitted photo covers the viewport (short side fills). */
+function computeFillZoom(viewport, content) {
+  if (!viewport || !content) return MIN_ZOOM
+
+  const viewportWidth = viewport.clientWidth
+  const viewportHeight = viewport.clientHeight
+  const baseWidth = content.offsetWidth
+  const baseHeight = content.offsetHeight
+
+  if (!viewportWidth || !viewportHeight || !baseWidth || !baseHeight) {
+    return MIN_ZOOM
+  }
+
+  return roundZoom(
+    clamp(
+      Math.max(viewportWidth / baseWidth, viewportHeight / baseHeight),
+      MIN_ZOOM,
+      MAX_ZOOM,
+    ),
+  )
+}
+
 function drawVisualStroke(ctx, x, y, radius, tool) {
   ctx.save()
   ctx.beginPath()
@@ -247,8 +269,12 @@ const PhotoLabMaskEditor = forwardRef(function PhotoLabMaskEditor(
   )
 
   const previousZoomRef = useRef(MIN_ZOOM)
+  const pendingFillZoomRef = useRef(false)
+  const suppressPanModeEnterRef = useRef(false)
 
   const resetView = useCallback(() => {
+    pendingFillZoomRef.current = false
+    suppressPanModeEnterRef.current = false
     setZoom(MIN_ZOOM)
     setPan({ x: 0, y: 0 })
   }, [])
@@ -279,19 +305,42 @@ const PhotoLabMaskEditor = forwardRef(function PhotoLabMaskEditor(
   }, [zoom])
 
   const updateZoom = useCallback(
-    (value) => {
+    (value, { suppressPanModeEnter = false } = {}) => {
       const nextZoom = roundZoom(clamp(value, MIN_ZOOM, MAX_ZOOM))
+      if (suppressPanModeEnter) {
+        suppressPanModeEnterRef.current = true
+      }
       setZoom(nextZoom)
       setPan((current) => clampPan(current, nextZoom))
     },
     [clampPan],
   )
 
+  const applyFillZoomIfPending = useCallback(() => {
+    if (!pendingFillZoomRef.current) return false
+
+    const fillZoom = computeFillZoom(viewportRef.current, contentRef.current)
+
+    pendingFillZoomRef.current = false
+
+    if (fillZoom <= MIN_ZOOM) {
+      setPan({ x: 0, y: 0 })
+      return false
+    }
+
+    updateZoom(fillZoom, { suppressPanModeEnter: true })
+    return true
+  }, [updateZoom])
+
   useEffect(() => {
     const previousZoom = previousZoomRef.current
 
     if (zoom > MIN_ZOOM && previousZoom <= MIN_ZOOM) {
-      onPanModeEnter?.()
+      if (suppressPanModeEnterRef.current) {
+        suppressPanModeEnterRef.current = false
+      } else {
+        onPanModeEnter?.()
+      }
     } else if (zoom <= MIN_ZOOM && previousZoom > MIN_ZOOM) {
       onFitView?.()
     }
@@ -429,18 +478,21 @@ const PhotoLabMaskEditor = forwardRef(function PhotoLabMaskEditor(
   }, [clampPan, clearDisplayCanvas, initializeMaskCanvas, viewportPadding, zoom])
 
   const ensureLayoutReady = useCallback(() => {
-    if (measureLayout()) {
-      return true
+    const laidOut = measureLayout()
+      ? true
+      : Boolean(
+          imageRef.current?.complete &&
+            imageRef.current.naturalWidth > 0 &&
+            imageRef.current.naturalHeight > 0 &&
+            measureLayout(),
+        )
+
+    if (laidOut) {
+      applyFillZoomIfPending()
     }
 
-    const image = imageRef.current
-
-    if (image?.complete && image.naturalWidth > 0 && image.naturalHeight > 0) {
-      return measureLayout()
-    }
-
-    return false
-  }, [measureLayout])
+    return laidOut
+  }, [applyFillZoomIfPending, measureLayout])
 
   const assignImageRef = useCallback(
     (node) => {
@@ -471,12 +523,15 @@ const PhotoLabMaskEditor = forwardRef(function PhotoLabMaskEditor(
       scaleY: 1,
     }
     setImageUrl(nextUrl)
-    resetView()
+    pendingFillZoomRef.current = true
+    suppressPanModeEnterRef.current = false
+    setZoom(MIN_ZOOM)
+    setPan({ x: 0, y: 0 })
 
     return () => {
       URL.revokeObjectURL(nextUrl)
     }
-  }, [imageFile, resetView, updateHasMask])
+  }, [imageFile, updateHasMask])
 
   useLayoutEffect(() => {
     if (!imageUrl) return

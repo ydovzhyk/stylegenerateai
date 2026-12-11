@@ -686,6 +686,70 @@ a {
   animation: premium-shine-sweep 950ms ease-out 1;
 }
 
+/* Soft silver sweep for Help with prompt (idle + stronger on hover) */
+@keyframes prompt-helper-shine-sweep {
+  0%,
+  55% {
+    transform: translateX(0) skewX(-22deg);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  78% {
+    opacity: 1;
+  }
+  88%,
+  100% {
+    transform: translateX(380%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.prompt-helper-btn-shine {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.prompt-helper-btn-shine > * {
+  position: relative;
+  z-index: 2;
+}
+
+.prompt-helper-btn-shine::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: -20% auto -20% -45%;
+  z-index: 1;
+  width: 42%;
+  background: linear-gradient(
+    120deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(226, 232, 240, 0.1) 22%,
+    rgba(248, 250, 252, 0.55) 50%,
+    rgba(226, 232, 240, 0.12) 78%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: prompt-helper-shine-sweep 4.8s ease-in-out infinite;
+}
+
+.prompt-helper-btn-shine:hover:not(:disabled)::after {
+  animation: premium-shine-sweep 900ms ease-out 1;
+}
+
+.prompt-helper-btn-shine:disabled::after {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prompt-helper-btn-shine::after {
+    animation: none;
+    display: none;
+  }
+}
+
 @keyframes assistant-message-shake {
   0%,
   33.33%,

@@ -47,6 +47,53 @@ function getShellFreeSpace(shell) {
   return shell.clientHeight - used
 }
 
+/**
+ * Content height for a textarea without setting the live node to height:auto
+ * (that collapse/expand flash on every keystroke).
+ */
+function measureTextareaContentHeight(node) {
+  if (!node) return 0
+
+  const style = getComputedStyle(node)
+  const mirror = document.createElement('textarea')
+  mirror.value = node.value
+  mirror.rows = 1
+  mirror.setAttribute('aria-hidden', 'true')
+  mirror.tabIndex = -1
+  mirror.style.cssText = [
+    'position:absolute',
+    'visibility:hidden',
+    'pointer-events:none',
+    'z-index:-1',
+    'top:0',
+    'left:0',
+    'height:auto',
+    'min-height:0',
+    'max-height:none',
+    'overflow:hidden',
+    `width:${node.clientWidth}px`,
+    `box-sizing:${style.boxSizing}`,
+    `padding:${style.paddingTop} ${style.paddingRight} ${style.paddingBottom} ${style.paddingLeft}`,
+    `border-top:${style.borderTopWidth} solid transparent`,
+    `border-right:${style.borderRightWidth} solid transparent`,
+    `border-bottom:${style.borderBottomWidth} solid transparent`,
+    `border-left:${style.borderLeftWidth} solid transparent`,
+    `font:${style.font}`,
+    `letter-spacing:${style.letterSpacing}`,
+    `line-height:${style.lineHeight}`,
+    `text-transform:${style.textTransform}`,
+    `word-spacing:${style.wordSpacing}`,
+    `white-space:${style.whiteSpace}`,
+    `word-wrap:${style.wordWrap}`,
+    `overflow-wrap:${style.overflowWrap}`,
+  ].join(';')
+
+  document.body.appendChild(mirror)
+  const height = mirror.scrollHeight
+  mirror.remove()
+  return height
+}
+
 function getShellSize(shell) {
   if (!shell) return { width: 0, height: 0 }
   return { width: shell.clientWidth, height: shell.clientHeight }
@@ -96,6 +143,7 @@ const Input = forwardRef(function Input(
   })
   const localRef = useRef(null)
   const lastShellSizeRef = useRef(null)
+  const syncingHeightRef = useRef(false)
   const syncTextareaHeightRef = useRef(() => {})
 
   useImperativeHandle(ref, () => localRef.current)
@@ -156,24 +204,22 @@ const Input = forwardRef(function Input(
     const node = localRef.current
     if (!node || (!isAutoGrowTextarea && !isFillHeightTextarea)) return
 
-    // Remember the painted size. Measuring needs height:auto, but if the
-    // final size is unchanged we restore it in the same turn (before paint)
-    // so mobile chrome resize does not flash a collapsed textarea.
     const committedHeight = node.offsetHeight
     const previousInlineHeight = node.style.height
-
-    node.style.height = 'auto'
-    const contentHeight = node.scrollHeight
+    // Measure off-DOM so we never flash height:auto collapse while typing.
+    const contentHeight = Math.max(
+      measureTextareaContentHeight(node),
+      1,
+    )
     let nextHeight = contentHeight
 
     if (isFillHeightTextarea) {
-      // Apply content height, then consume leftover space in Block 2 so the
-      // bottom inset matches the parent card padding (same as the top).
-      node.style.height = `${contentHeight}px`
       const shell = node.closest(`[${WORKSPACE_PREP_OPTIONS_ATTR}]`)
-      const free = getShellFreeSpace(shell)
-      if (free > FILL_CLIP_INSET_PX) {
-        nextHeight = contentHeight + free - FILL_CLIP_INSET_PX
+      // Free space if the textarea were only content-tall (without collapsing it).
+      const freeIfContentSized =
+        getShellFreeSpace(shell) + committedHeight - contentHeight
+      if (freeIfContentSized > FILL_CLIP_INSET_PX) {
+        nextHeight = contentHeight + freeIfContentSized - FILL_CLIP_INSET_PX
       }
       lastShellSizeRef.current = getShellSize(shell)
     }
@@ -188,7 +234,13 @@ const Input = forwardRef(function Input(
       return
     }
 
+    syncingHeightRef.current = true
     node.style.height = `${nextHeight}px`
+    // Release after observers flush so shell ResizeObserver does not re-enter
+    // mid-keystroke and fight the height we just set.
+    window.requestAnimationFrame(() => {
+      syncingHeightRef.current = false
+    })
   }
 
   syncTextareaHeightRef.current = syncTextareaHeight
@@ -240,6 +292,7 @@ const Input = forwardRef(function Input(
         // Content-only autoGrow does not depend on viewport chrome.
         return
       }
+      if (syncingHeightRef.current) return
       const nextSize = getShellSize(shell)
       if (!shellSizeChanged(lastShellSizeRef.current, nextSize)) return
       lastShellSizeRef.current = nextSize

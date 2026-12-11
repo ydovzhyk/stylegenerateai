@@ -11,6 +11,7 @@ import Button from '@/components/shared/button/Button'
 import ConfirmModal from '@/components/shared/confirm-modal/ConfirmModal'
 import ImagePreviewModal from '@/components/shared/image-preview-modal/ImagePreviewModal'
 import ShowcasePreviewImage from '@/components/shared/showcase-preview-image/ShowcasePreviewImage'
+import FullPromptModal from '@/components/shared/prompt-read-more/FullPromptModal'
 import PreviewBadge, {
   PHOTO_OVERLAY_TEXT_OUTLINE,
 } from '@/components/shared/preview-badge/PreviewBadge'
@@ -53,9 +54,15 @@ function mapTemplateToShowcaseItem(template) {
   const modeId = String(template?.mode || '').trim()
   const modeMeta = getModeMeta(modeId)
   const labels = getModePreviewLabels(modeId)
+  const beforeSrc = String(template?.sourceImageUrl || '').trim()
   const detailSrcs = Array.isArray(template?.detailImageUrls)
     ? template.detailImageUrls.map((url) => String(url || '').trim()).filter(Boolean)
     : []
+  const prompt = String(template?.prompt || '').trim()
+  const beforeLabel =
+    modeId === 'free_prompt' && !beforeSrc
+      ? labels.beforeFromPrompt || 'From prompt'
+      : labels.before
 
   return {
     id: template?._id || template?.slug || `${modeId}-${template?.title}`,
@@ -63,11 +70,12 @@ function mapTemplateToShowcaseItem(template) {
     modeId,
     title: String(template?.title || modeMeta?.title || '').trim(),
     subjectGender: String(template?.subjectGender || '').trim(),
-    beforeSrc: String(template?.sourceImageUrl || '').trim(),
+    beforeSrc,
     afterSrc: String(template?.resultImageUrl || '').trim(),
     faceSrc: String(template?.faceImageUrl || '').trim(),
     detailSrcs,
-    beforeLabel: labels.before,
+    prompt,
+    beforeLabel,
     afterLabel: labels.after,
     category: modeMeta?.label || modeMeta?.title || modeId,
   }
@@ -345,12 +353,40 @@ function PreviewPair({
 
   const faceSrc = String(item.faceSrc || '').trim()
   const detailSrcs = Array.isArray(item.detailSrcs) ? item.detailSrcs : []
-  const isSmartEdit = item.modeId === 'smart_edit'
-  const beforeExtras = isSmartEdit
+  const usesDetailStack =
+    item.modeId === 'smart_edit' || item.modeId === 'free_prompt'
+  const beforeExtras = usesDetailStack
     ? detailSrcs
     : faceSrc
       ? [faceSrc]
       : []
+  const hasBefore = Boolean(String(item.beforeSrc || '').trim())
+
+  if (!hasBefore && item.modeId === 'free_prompt') {
+    return (
+      <div className="grid gap-4 sm:grid-cols-1 sm:gap-5">
+        <PreviewImageCard
+          src={item.afterSrc}
+          alt={`${item.title} ${afterAltText}`}
+          label={afterLabel}
+          accent={accent}
+          imageKey={`after-${contentKey}-${item.afterSrc}`}
+          priority={priority}
+          openPreviewAriaLabel={`${openPreviewText}: ${afterLabel}`}
+          onOpenPreview={
+            onOpenPreview
+              ? ({ src } = {}) =>
+                  onOpenPreview({
+                    src: src || item.afterSrc,
+                    alt: `${item.title} ${afterAltText}`,
+                    title: `${item.title} - ${afterLabel}`,
+                  })
+              : undefined
+          }
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
@@ -411,9 +447,15 @@ function PreviewGroupCard({
   priority = false,
 }) {
   const { accentTone } = getAccentClasses(accent)
-  const labels = getModePreviewLabels(item?.modeId)
-  const sourceBadgeLabel = useTranslate(labels.before, { caseMode: 'title' })
-  const resultBadgeLabel = useTranslate(labels.after, { caseMode: 'title' })
+  const sourceBadgeLabel = useTranslate(item?.beforeLabel || 'Your photo', {
+    caseMode: 'title',
+  })
+  const resultBadgeLabel = useTranslate(item?.afterLabel || 'AI result', {
+    caseMode: 'title',
+  })
+  const hasBefore = Boolean(String(item?.beforeSrc || '').trim())
+  const promptOnly =
+    item?.modeId === 'free_prompt' && !hasBefore && Boolean(item?.afterSrc)
 
   if (!item) return null
 
@@ -434,10 +476,17 @@ function PreviewGroupCard({
         </button>
       ) : null}
 
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:gap-5">
-        <PreviewBadge variant="header" tone={accentTone}>
-          {sourceBadgeLabel}
-        </PreviewBadge>
+      <div
+        className={clsx(
+          'mb-4 grid gap-3 sm:gap-5',
+          promptOnly ? 'grid-cols-1' : 'grid-cols-2',
+        )}
+      >
+        {!promptOnly ? (
+          <PreviewBadge variant="header" tone={accentTone}>
+            {sourceBadgeLabel}
+          </PreviewBadge>
+        ) : null}
 
         <PreviewBadge
           variant="header"
@@ -496,6 +545,8 @@ export default function PhotoLabShowcasePreview() {
     alt: '',
     title: '',
   })
+  const [promptOpen, setPromptOpen] = useState(false)
+  const viewPromptLabel = useTranslate('View prompt', { caseMode: 'sentence' })
 
   const templatesByMode = useSelector(getPhotoLabTemplatesState)
   const templatesLoading = useSelector(getPhotoLabTemplatesLoading)
@@ -531,6 +582,7 @@ export default function PhotoLabShowcasePreview() {
   usePreloadImages(preloadUrls)
 
   const activeItem = showcaseItems[activeIndex] || null
+  const activePrompt = String(activeItem?.prompt || '').trim()
 
   const highlightedModeId =
     pinnedModeId || activeItem?.modeId || SHOWCASE_MODE_ITEMS[0].id
@@ -539,6 +591,10 @@ export default function PhotoLabShowcasePreview() {
     () => getShowcaseModeItem(highlightedModeId),
     [highlightedModeId],
   )
+
+  useEffect(() => {
+    setPromptOpen(false)
+  }, [activeItem?.id])
 
   useEffect(() => {
     if (templatesInitialLoadedRef.current) return
@@ -632,6 +688,20 @@ export default function PhotoLabShowcasePreview() {
           >
                   {activeShowcaseMode.description}
           </Text>
+
+                {activePrompt ? (
+                  <div className="mt-5">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setPromptOpen(true)}
+                      className="rounded-full"
+                    >
+                      {viewPromptLabel}
+                    </Button>
+                  </div>
+                ) : null}
               </>
             )}
           </div>
@@ -685,6 +755,17 @@ export default function PhotoLabShowcasePreview() {
         src={previewModal.src}
         alt={previewModal.alt}
         title={previewModal.title}
+      />
+
+      <FullPromptModal
+        open={promptOpen}
+        title={
+          activeItem?.title
+            ? `${activeItem.title} · prompt`
+            : 'Full prompt'
+        }
+        prompt={activePrompt}
+        onClose={() => setPromptOpen(false)}
       />
 
       <ConfirmModal

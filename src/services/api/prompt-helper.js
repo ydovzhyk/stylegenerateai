@@ -7,18 +7,33 @@ export async function axiosPromptHelperChat({
   modeId,
   durationSeconds,
   photos = [],
+  photoLabels = [],
+  contextImageUrl = '',
+  contextImageLabel = '',
 }) {
   const formData = new FormData()
   formData.append('message', String(message || ''))
   formData.append('productKey', String(productKey || ''))
   formData.append('modeId', String(modeId || ''))
   formData.append('history', JSON.stringify(Array.isArray(history) ? history : []))
+  formData.append(
+    'photoLabels',
+    JSON.stringify(Array.isArray(photoLabels) ? photoLabels : []),
+  )
   if (
     durationSeconds != null &&
     Number.isFinite(Number(durationSeconds)) &&
     Number(durationSeconds) > 0
   ) {
     formData.append('durationSeconds', String(Math.round(Number(durationSeconds))))
+  }
+  const safeContextUrl = String(contextImageUrl || '').trim()
+  if (safeContextUrl) {
+    formData.append('contextImageUrl', safeContextUrl)
+    formData.append(
+      'contextImageLabel',
+      String(contextImageLabel || '').trim() || 'Template look',
+    )
   }
   ;(Array.isArray(photos) ? photos : []).forEach((file) => {
     if (file) formData.append('photos', file)
