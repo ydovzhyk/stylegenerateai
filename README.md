@@ -20,3 +20,8 @@ Architecture: modular, scalable, production-oriented
 
 npm run dev
 npm run dev:clean
+
+📜 License
+Proprietary — All Rights Reserved (see LICENSE).
+Viewing this repository for personal evaluation is allowed; copying or
+running it as your own commercial product is not.
