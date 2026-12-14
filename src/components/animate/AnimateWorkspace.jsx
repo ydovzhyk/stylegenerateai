@@ -35,6 +35,7 @@ import {
   WORKSPACE_PREP_PROMPT_ATTR,
   WORKSPACE_PREP_SETTINGS_CLASSNAME,
 } from '@/constants/user-prompt'
+import { USER_PROMPT_FULL_MAX } from '@/constants/prompt-limits'
 import {
   DEFAULT_ANIMATE_ASPECT_RATIO,
   DEFAULT_ANIMATE_DURATION,
@@ -939,13 +940,33 @@ export default function AnimateWorkspace({ mode }) {
                     fillHeight
                     placeholder={mode.promptPlaceholder}
                     value={prompt}
-                    onChange={(event) => setPrompt(event.target.value)}
+                    maxLength={USER_PROMPT_FULL_MAX}
+                    onChange={(event) =>
+                      setPrompt(
+                        String(event.target.value || '').slice(
+                          0,
+                          USER_PROMPT_FULL_MAX,
+                        ),
+                      )
+                    }
                     caseMode="sentence"
                     className={USER_PROMPT_INPUT_GROUP_CLASSNAME}
                     inputClassName={USER_PROMPT_TEXTAREA_INPUT_CLASSNAME}
                     helpClassName="hidden"
                     disabled={isGenerating}
                   />
+                  {String(prompt || '').length >=
+                  Math.floor(USER_PROMPT_FULL_MAX * 0.8) ? (
+                    <Text
+                      as="p"
+                      variant="caption"
+                      color="faint"
+                      caseMode="sentence"
+                      className="mt-1.5 text-right text-[11px] leading-none"
+                    >
+                      {String(prompt || '').length} / {USER_PROMPT_FULL_MAX}
+                    </Text>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -1212,7 +1233,9 @@ export default function AnimateWorkspace({ mode }) {
               : []
         }
         onUsePrompt={(nextPrompt) => {
-          setPrompt(String(nextPrompt || '').trim())
+          setPrompt(
+            String(nextPrompt || '').trim().slice(0, USER_PROMPT_FULL_MAX),
+          )
           setPromptHelperOpen(false)
         }}
       />

@@ -47,6 +47,7 @@ import {
 } from '@/constants/user-prompt'
 import { getModePreviewLabels } from '@/constants/mode-preview-labels'
 import { getPromptHelperUserPromptHint } from '@/constants/prompt-helper'
+import { resolveUserPromptMaxLength } from '@/constants/prompt-limits'
 import { PROTOTYPE_MAP } from '@/constants/prototype-source-map'
 import useGenerationPlanAccess from '@/hooks/useGenerationPlanAccess'
 import { useLanguage } from '@/providers/languageContext'
@@ -995,8 +996,7 @@ export default function AiImageWorkspace({
     if (!generatedPreview || !generationJobId) return
 
     const isPrintQuality = photoQuality === 'print'
-    const isPrintExportReady =
-      printExport?.status === 'ready' && Boolean(printExport?.downloadUrl)
+    const isPrintExportReady = printExport?.status === 'ready'
 
     if (printExport && !isPrintExportReady && isPrintQuality) return
 
@@ -1589,6 +1589,12 @@ export default function AiImageWorkspace({
     productKey: promptHelperProductKey,
     modeId: promptHelperModeId,
   })
+  const userPromptMaxLength = resolveUserPromptMaxLength({
+    isFreePrompt: isFreePromptMode,
+    isSmartEdit: isSmartEditMode,
+  })
+  const userPromptLength = String(extraPrompt || '').length
+  const showUserPromptCount = userPromptLength >= Math.floor(userPromptMaxLength * 0.8)
   // Free Prompt can help without photos. Every other Photo Lab / CYL mode
   // expects work photos before Helper can write a useful prompt.
   const promptHelperNeedsPhotosFirst = (() => {
@@ -1643,12 +1649,28 @@ export default function AiImageWorkspace({
         placeholder={resolvedPromptPlaceholder}
         hint={resolvedPromptHint}
         value={extraPrompt}
-        onChange={(e) => setExtraPrompt(e.target.value)}
+        maxLength={userPromptMaxLength}
+        onChange={(e) =>
+          setExtraPrompt(
+            String(e.target.value || '').slice(0, userPromptMaxLength),
+          )
+        }
         caseMode="sentence"
         className={USER_PROMPT_INPUT_GROUP_CLASSNAME}
         inputClassName={USER_PROMPT_TEXTAREA_INPUT_CLASSNAME}
         helpClassName={resolvedPromptHint ? 'shrink-0' : 'hidden'}
       />
+      {showUserPromptCount ? (
+        <Text
+          as="p"
+          variant="caption"
+          color="faint"
+          caseMode="sentence"
+          className="mt-1.5 text-right text-[11px] leading-none"
+        >
+          {userPromptLength} / {userPromptMaxLength}
+        </Text>
+      ) : null}
     </div>
   )
 
@@ -2325,7 +2347,9 @@ export default function AiImageWorkspace({
         seedFiles={promptHelperSeedFiles}
         seedFileLabels={promptHelperSeedLabels}
         onUsePrompt={(nextPrompt) => {
-          setExtraPrompt(String(nextPrompt || '').trim())
+          setExtraPrompt(
+            String(nextPrompt || '').trim().slice(0, userPromptMaxLength),
+          )
           setPromptHelperOpen(false)
         }}
       />

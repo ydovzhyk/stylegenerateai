@@ -7,6 +7,7 @@ import Button from '@/components/shared/button/Button'
 import ScrollToTopButton from '@/components/shared/scroll-to-top-btn/ScrollToTopBtn'
 import ScrollToTopOnRouteChange from '@/components/shared/scroll-to-top-on-route-change/ScrollToTopOnRouteChange'
 import AssistantWidget from '@/components/assistant/AssistantWidget'
+import SiteFooter from '@/components/shared/site-footer/SiteFooter'
 import { getLogin, getUser } from '@/store/auth/auth-selectors'
 import TranslateMe from '@/utils/translate/translate'
 import Link from 'next/link'
@@ -78,6 +79,7 @@ const ClientLayout = ({ children }) => {
         <div className="relative flex flex-1">{children}</div>
       </main>
 
+      <SiteFooter />
       <ScrollToTopButton />
       <AssistantWidget />
     </div>

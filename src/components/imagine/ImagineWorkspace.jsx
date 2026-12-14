@@ -17,6 +17,7 @@ import ImagePreviewModal from '@/components/shared/image-preview-modal/ImagePrev
 import PromptHelperModal from '@/components/shared/prompt-helper/PromptHelperModal'
 import PromptHelperTriggerButton from '@/components/shared/prompt-helper/PromptHelperTriggerButton'
 import InfoHint from '@/components/shared/info-hint/InfoHint'
+import { USER_PROMPT_FULL_MAX } from '@/constants/prompt-limits'
 import Photo from '@/components/shared/photo/Photo'
 import {
   PhotoStackDetailCards,
@@ -889,12 +890,32 @@ export default function ImagineWorkspace({ mode }) {
                     fillHeight
                     placeholder={promptPlaceholder}
                     value={prompt}
-                    onChange={(event) => setPrompt(event.target.value)}
+                    maxLength={USER_PROMPT_FULL_MAX}
+                    onChange={(event) =>
+                      setPrompt(
+                        String(event.target.value || '').slice(
+                          0,
+                          USER_PROMPT_FULL_MAX,
+                        ),
+                      )
+                    }
                     caseMode="sentence"
                     className={USER_PROMPT_INPUT_GROUP_CLASSNAME}
                     inputClassName={USER_PROMPT_TEXTAREA_INPUT_CLASSNAME}
                     helpClassName="hidden"
                   />
+                  {String(prompt || '').length >=
+                  Math.floor(USER_PROMPT_FULL_MAX * 0.8) ? (
+                    <Text
+                      as="p"
+                      variant="caption"
+                      color="faint"
+                      caseMode="sentence"
+                      className="mt-1.5 text-right text-[11px] leading-none"
+                    >
+                      {String(prompt || '').length} / {USER_PROMPT_FULL_MAX}
+                    </Text>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -1239,7 +1260,9 @@ export default function ImagineWorkspace({ mode }) {
         maxPhotos={mode?.id === 'home' ? 2 : 1}
         seedMessage={prompt}
         onUsePrompt={(nextPrompt) => {
-          setPrompt(String(nextPrompt || '').trim())
+          setPrompt(
+            String(nextPrompt || '').trim().slice(0, USER_PROMPT_FULL_MAX),
+          )
           setPromptHelperOpen(false)
         }}
       />
