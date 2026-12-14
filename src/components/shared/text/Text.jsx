@@ -1,7 +1,7 @@
 'use client'
 
 import clsx from 'clsx'
-import { useTranslate } from '@/utils/translate/translate'
+import { normalizeDashes, useTranslate } from '@/utils/translate/translate'
 
 const variantClasses = {
   hero: 'text-4xl font-extrabold leading-tight md:text-5xl xl:text-6xl',
@@ -43,6 +43,13 @@ export default function Text({
     { caseMode },
   )
 
+  const content =
+    translate && isPrimitive
+      ? translated
+      : isPrimitive
+        ? normalizeDashes(children)
+        : children
+
   return (
     <Tag
       className={clsx(
@@ -51,7 +58,7 @@ export default function Text({
         className,
       )}
     >
-      {translate && isPrimitive ? translated : children}
+      {content}
     </Tag>
   )
 }

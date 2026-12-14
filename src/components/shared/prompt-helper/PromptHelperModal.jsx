@@ -17,6 +17,7 @@ import {
   PROMPT_HELPER_EXTRA_PHOTO_LABEL,
   PROMPT_HELPER_SPAM_BLOCK_MESSAGE,
   countPromptHelperOfftopicReplies,
+  getPromptHelperEmptyState,
   parsePromptHelperReply,
   toPromptHelperHistoryText,
 } from '@/constants/prompt-helper'
@@ -75,12 +76,22 @@ export default function PromptHelperModal({
   modeTitle = 'Prompt helper',
   maxPhotos = 1,
   durationSeconds = null,
+  restoreStyle = '',
   seedMessage = '',
   contextImageUrl = '',
   contextImageLabel = 'Template look',
   seedFiles = [],
   seedFileLabels = [],
 }) {
+  const emptyState = useMemo(
+    () =>
+      getPromptHelperEmptyState({
+        productKey,
+        modeId,
+        durationSeconds,
+      }),
+    [productKey, modeId, durationSeconds],
+  )
   const fileInputRef = useRef(null)
   const listRef = useRef(null)
   const sessionKeyRef = useRef('')
@@ -505,6 +516,7 @@ export default function PromptHelperModal({
         productKey,
         modeId,
         durationSeconds,
+        restoreStyle,
         photos: photosForRequest,
         photoLabels: photoLabelsForRequest,
         contextImageUrl: resolvedContextUrl,
@@ -623,10 +635,12 @@ export default function PromptHelperModal({
 
         <div ref={listRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {messages.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-4">
+            <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-4 space-y-2">
               <Text as="p" variant="body-sm" color="muted" caseMode="sentence">
-                Example: invent a refined 7-second motion for this photo - soft hair
-                movement, subtle smile, gentle camera push-in, keep identity and outfit.
+                {emptyState.intro}
+              </Text>
+              <Text as="p" variant="body-sm" color="muted" caseMode="sentence">
+                {emptyState.example}
               </Text>
             </div>
           ) : null}

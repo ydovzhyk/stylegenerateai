@@ -73,7 +73,7 @@ Typical choices:
 - **Identity Transfer** - keep a reference shot 1:1 and put your face into it.
 - **Remove Objects** - clean people or clutter out of the frame.
 - **Enhance Quality** - sharper and clearer, same scene.
-- **Creative Retouch** - even skin, cleared blemishes, and groomed hair on the same photo, not a full remake.
+- **Creative Retouch** - natural even skin, temporary blemishes cleared, beauty marks kept, and firmly groomed hair on the same photo, not a full remake.
 - **Photo Styles** - turn one photo into a coloring page, cartoon, sticker, clipart, or a professional studio shot.
 
 Tell me which mode you picked (or want), and I will walk you through it.`,
@@ -278,7 +278,7 @@ Paint a mask over what to remove, and/or describe it in **User prompt**. You nee
   enhance_quality: `**Your photo** - a soft, noisy, compressed, or hazy shot. The scene stays the same.
 
 **User prompt** - optional extra wishes for sharpness or haze.`,
-  creative_retouch: `**Your photo** - a portrait, lifestyle, or social photo. Same scene. The finish evens skin on the face and hands, clears blemishes, and grooms the existing hair. It is not a new face, pose, or hairstyle.
+  creative_retouch: `**Your photo** - a portrait, lifestyle, or social photo. Same scene. The finish evens skin naturally on the face and hands (no plastic look), clears temporary blemishes while keeping beauty marks, and firmly grooms the existing hair. It is not a new face, pose, or hairstyle.
 
 **User prompt** - optional extra wishes for skin or tone.`,
   photo_styles: `**Style** - pick one with the buttons above the photo: coloring page, cartoon, sticker, clipart, or a professional studio shot.

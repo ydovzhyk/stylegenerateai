@@ -12,7 +12,7 @@ export const IMAGINE_MODES = [
     icon: ImageIcon,
     accent: 'from-sky-300/25 to-primary/25',
     promptPlaceholder:
-      'Example: New York at dusk. Leave empty for a surprise scene.',
+      'Example: Replace the BMW with the latest Audi A5 and keep the dark color. Or: New York at dusk.',
   },
   {
     id: 'tattoo',
@@ -24,7 +24,8 @@ export const IMAGINE_MODES = [
       'Choose a style and size in cm, describe the idea, optional reference photo.',
     icon: PenLine,
     accent: 'from-rose-400/20 to-primary/25',
-    promptPlaceholder: 'Example: A small wolf under a thin crescent moon.',
+    promptPlaceholder:
+      'Example: A small wolf under a thin crescent moon, fine-line style.',
   },
   {
     id: 'home',
@@ -37,7 +38,7 @@ export const IMAGINE_MODES = [
     icon: House,
     accent: 'from-amber-300/20 to-primary/25',
     promptPlaceholder:
-      'Example: Dark wood cladding and a simple planted yard.',
+      'Example: Warm Scandinavian living room with oak floors and a linen sofa.',
   },
   {
     id: 'painting',
@@ -50,7 +51,7 @@ export const IMAGINE_MODES = [
     icon: Palette,
     accent: 'from-violet-400/20 to-primary/25',
     promptPlaceholder:
-      'Example: A storm over the sea, or Starry Night, or in the style of Monet.',
+      'Example: Oil painting, impressionist brushwork, warm evening light.',
   },
 ]
 

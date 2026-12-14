@@ -107,8 +107,13 @@ function toTitleCase(text = '') {
   )
 }
 
+/** Em/en/figure dashes and minus → ASCII hyphen-minus. Cheap UI normalize. */
+export function normalizeDashes(text = '') {
+  return String(text ?? '').replace(/[\u2012\u2013\u2014\u2212]/g, '-')
+}
+
 export function applyCaseMode(text = '', mode = 'none') {
-  const value = String(text ?? '')
+  const value = normalizeDashes(text)
   if (!value) return ''
 
   switch (mode) {
@@ -204,14 +209,16 @@ export async function translateTextTo(text = '', to = 'en', from = '') {
 }
 
 export const useTranslate = (text, options = {}) => {
-  const [translatedText, setTranslatedText] = useState(String(text ?? ''))
+  const sourceText = Array.isArray(text) ? text.join('') : String(text ?? '')
+  const [translatedText, setTranslatedText] = useState(() =>
+    normalizeDashes(sourceText),
+  )
   const { languageIndex } = useLanguage()
 
   const caseMode = options.caseMode || 'auto'
 
   useEffect(() => {
     let cancelled = false
-    const sourceText = Array.isArray(text) ? text.join('') : String(text ?? '')
 
     translateMyText(sourceText, languageIndex)
       .then((res) => {
@@ -227,7 +234,7 @@ export const useTranslate = (text, options = {}) => {
     return () => {
       cancelled = true
     }
-  }, [text, languageIndex, caseMode])
+  }, [sourceText, languageIndex, caseMode])
 
   return translatedText
 }

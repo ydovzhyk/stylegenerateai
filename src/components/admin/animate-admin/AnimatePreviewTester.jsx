@@ -406,7 +406,7 @@ export default function AnimatePreviewTester() {
         return
       }
       if (!referenceFiles.length) {
-        setError('Upload 1–3 reference photos before generating')
+        setError('Upload 1-3 reference photos before generating')
         return
       }
       if (referencesPending) {
@@ -985,7 +985,7 @@ export default function AnimatePreviewTester() {
                             caseMode="sentence"
                             className="mt-2 max-w-[240px]"
                           >
-                            1–3 photos. Use Image 1, Image 2, Image 3 in the prompt
+                            1-3 photos. Use Image 1, Image 2, Image 3 in the prompt
                             to point at a specific look.
                           </Text>
                         </button>

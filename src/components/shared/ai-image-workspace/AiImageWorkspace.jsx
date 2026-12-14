@@ -46,6 +46,7 @@ import {
   WORKSPACE_PREP_SETTINGS_CLASSNAME,
 } from '@/constants/user-prompt'
 import { getModePreviewLabels } from '@/constants/mode-preview-labels'
+import { getPromptHelperUserPromptHint } from '@/constants/prompt-helper'
 import { PROTOTYPE_MAP } from '@/constants/prototype-source-map'
 import useGenerationPlanAccess from '@/hooks/useGenerationPlanAccess'
 import { useLanguage } from '@/providers/languageContext'
@@ -88,6 +89,7 @@ import { useDispatch, useSelector } from 'react-redux'
 const DEFAULT_ACTION_CARD_LABELS = {}
 const REMOVE_OBJECTS_MODE = 'remove_objects'
 const ENHANCE_QUALITY_MODE = 'enhance_quality'
+const CREATIVE_RETOUCH_MODE = 'creative_retouch'
 const SMART_EDIT_MODE = 'smart_edit'
 const FREE_PROMPT_MODE = 'free_prompt'
 const IDENTITY_TRANSFER_MODE = 'identity_transfer'
@@ -97,7 +99,7 @@ const PRINT_EXPORT_POLL_MS = 3_000
 const WORKSPACE_PREVIEW_FRAME_CLASS =
   'group relative flex aspect-[4/5] w-full items-center justify-center overflow-hidden rounded-[26px] border bg-background-soft/70 shadow-[0_18px_60px_rgba(0,0,0,0.22)] sm:aspect-[5/6] lg:aspect-[4/5]'
 
-/** Left-panel source upload pills — compact type, allow 2-line labels. */
+/** Left-panel source upload pills - compact type, allow 2-line labels. */
 const SOURCE_UPLOAD_BUTTON_CLASS =
   'h-auto min-h-10 justify-start gap-1.5 px-2.5 py-1.5 text-left text-[11px] font-medium leading-tight'
 
@@ -122,7 +124,7 @@ export default function AiImageWorkspace({
   selectionEyebrow = 'Selected template',
   promptLabel = 'User prompt',
   promptPlaceholder =
-    'Example: Soft natural light, keep my hairstyle, subtle smile.',
+    'Example: Keep my exact hair color and hairstyle from the source photo.',
   promptHint = '',
   showOutputFormat = true,
   actionCardLabels = DEFAULT_ACTION_CARD_LABELS,
@@ -183,6 +185,8 @@ export default function AiImageWorkspace({
     isPhotoLab && activeModeId === REMOVE_OBJECTS_MODE
   const isEnhanceQualityMode =
     isPhotoLab && activeModeId === ENHANCE_QUALITY_MODE
+  const isCreativeRetouchMode =
+    isPhotoLab && activeModeId === CREATIVE_RETOUCH_MODE
   const isRestoreColorizeMode =
     isPhotoLab && activeModeId === RESTORE_COLORIZE_MODE
   const isSmartEditMode = isPhotoLab && activeModeId === SMART_EDIT_MODE
@@ -1253,15 +1257,6 @@ export default function AiImageWorkspace({
   const resolvedPromptPlaceholder =
     template?.promptPlaceholder || promptPlaceholder
 
-  const identityTransferPromptHint =
-    'Default: hairstyle from the Reference photo. To use your face-photo hairstyle, write “Keep my hairstyle”. You can add other edits too.'
-
-  const smartEditPromptHint =
-    'Required. Describe the change clearly. Name the item from the Other photos, how it should fit, and keep the result photorealistic.'
-
-  const freePromptHint =
-    'Write freely, like chatting with AI. Photos are optional: none, Main photo, or Main + Other photos.'
-
   const resolvedPromptHint = isPhotoLab
     ? ''
     : template?.promptHint || promptHint
@@ -1590,13 +1585,10 @@ export default function AiImageWorkspace({
     }
     return promptHelperSeedFiles.map(() => 'Source photo')
   })()
-  const promptHelperHint = isSmartEditMode
-    ? smartEditPromptHint
-    : isFreePromptMode
-      ? freePromptHint
-      : isIdentityTransferMode
-        ? identityTransferPromptHint
-        : ''
+  const promptHelperHint = getPromptHelperUserPromptHint({
+    productKey: promptHelperProductKey,
+    modeId: promptHelperModeId,
+  })
   // Free Prompt can help without photos. Every other Photo Lab / CYL mode
   // expects work photos before Helper can write a useful prompt.
   const promptHelperNeedsPhotosFirst = (() => {
@@ -2326,6 +2318,7 @@ export default function AiImageWorkspace({
         modeId={promptHelperModeId}
         modeTitle={promptHelperModeTitle}
         maxPhotos={promptHelperMaxPhotos}
+        restoreStyle={isRestoreColorizeMode ? restoreStyle : ''}
         seedMessage={extraPrompt}
         contextImageUrl={promptHelperContextImageUrl}
         contextImageLabel="Template look"

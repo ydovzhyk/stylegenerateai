@@ -13,7 +13,7 @@ export const ANIMATE_MODES = [
     icon: ImagePlay,
     accent: 'from-fuchsia-400/20 to-primary/25',
     promptPlaceholder:
-      'Example: Soft smile, gentle hair movement, slow camera push-in, keep the same person and outfit.',
+      'Example: Soft smile, gentle hair movement, slow camera push-in.',
     promptRequired: false,
     maxReferences: 1,
     uploadKind: 'photo',
@@ -24,9 +24,9 @@ export const ANIMATE_MODES = [
     chipLabel: "Author's vision",
     label: 'Direct the scene yourself',
     description:
-      'Describe the scene you have in mind, add 1–3 reference photos for look and identity, and generate a short video as you imagined it.',
+      'Describe the scene you have in mind, add 1-3 reference photos for look and identity, and generate a short video as you imagined it.',
     workspaceHint:
-      'Upload 1–3 reference photos, write the prompt using Image 1 / Image 2 / Image 3 in that same upload order, pick aspect ratio, optionally add music, then generate.',
+      'Upload 1-3 reference photos, write the prompt using Image 1 / Image 2 / Image 3 in that same upload order, pick aspect ratio, optionally add music, then generate.',
     icon: Images,
     accent: 'from-cyan-400/20 to-primary/25',
     promptPlaceholder:

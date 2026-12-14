@@ -6,6 +6,7 @@ export async function axiosPromptHelperChat({
   productKey,
   modeId,
   durationSeconds,
+  restoreStyle = '',
   photos = [],
   photoLabels = [],
   contextImageUrl = '',
@@ -26,6 +27,10 @@ export async function axiosPromptHelperChat({
     Number(durationSeconds) > 0
   ) {
     formData.append('durationSeconds', String(Math.round(Number(durationSeconds))))
+  }
+  const safeRestoreStyle = String(restoreStyle || '').trim()
+  if (safeRestoreStyle) {
+    formData.append('restoreStyle', safeRestoreStyle)
   }
   const safeContextUrl = String(contextImageUrl || '').trim()
   if (safeContextUrl) {

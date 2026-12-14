@@ -16,7 +16,7 @@ const TIP_Z_INDEX = 20000
 const TIP_GAP_PX = 12
 const VIEWPORT_PAD_PX = 8
 
-/** Brand turquoise — same tip text color everywhere. */
+/** Brand turquoise - same tip text color everywhere. */
 const TIP_TEXT_CLASS = 'text-secondary'
 
 function computeTipBox(
@@ -201,5 +201,5 @@ export default function Tooltip({
   )
 }
 
-/** @deprecated Prefer `Tooltip` — kept for existing imports. */
+/** @deprecated Prefer `Tooltip` - kept for existing imports. */
 export const HoverTip = Tooltip

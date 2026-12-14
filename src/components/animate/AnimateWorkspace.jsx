@@ -462,7 +462,7 @@ export default function AnimateWorkspace({ mode }) {
         return
       }
       if (!referenceFiles.length) {
-        toast.info('Upload 1–3 reference photos first')
+        toast.info('Upload 1-3 reference photos first')
         return
       }
       if (referencesPending) {
@@ -606,7 +606,7 @@ export default function AnimateWorkspace({ mode }) {
               caseMode="sentence"
               className="mt-2 max-w-[240px]"
             >
-              1–3 photos. Use Image 1, Image 2, Image 3 in the prompt to point at a
+              1-3 photos. Use Image 1, Image 2, Image 3 in the prompt to point at a
               specific look.
             </Text>
           </button>
@@ -1151,7 +1151,7 @@ export default function AnimateWorkspace({ mode }) {
           }
           descriptionDisabled={
             isPromptRefs
-              ? 'Add a prompt and 1–3 clear reference photos to continue.'
+              ? 'Add a prompt and 1-3 clear reference photos to continue.'
               : 'Upload a clear Instagram photo to continue.'
           }
           buttonGenerate="Generate video"

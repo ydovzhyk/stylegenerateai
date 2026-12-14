@@ -1880,17 +1880,8 @@ export default function PhotoLabPreviewTester() {
               autoGrow
               inputClassName={USER_PROMPT_TEXTAREA_INPUT_CLASSNAME}
               placeholder={
-                isEnhanceQualityMode
-                  ? 'Example: Clearer background details, less noise in shadows.'
-                  : isRemoveObjectsMode
-                    ? "Example: Remove the seagulls near the man's feet."
-                    : isSmartEditMode
-                      ? 'Example: Dress the woman in the orange hooded puffer jacket from the reference. Fit it naturally to her body. Keep the result photorealistic.'
-                      : isFreePromptMode
-                        ? 'Example: A cinematic portrait of a woman in a red coat under neon rain, shallow depth of field, photorealistic.'
-                      : isIdentityTransferMode
-                        ? 'Example: Keep my hairstyle. Or: Keep my hairstyle and add red lipstick.'
-                        : 'Example: Soft smile, light blazer, natural office background.'
+                selectedMode?.promptPlaceholder ||
+                'Example: Describe only what you want to change.'
               }
               hint={
                 isRemoveObjectsMode
@@ -2093,6 +2084,7 @@ export default function PhotoLabPreviewTester() {
         modeId={selectedMode.id}
         modeTitle={selectedMode.title}
         maxPhotos={promptHelperMaxPhotos}
+        restoreStyle={isRestoreColorizeMode ? restoreStyle : ''}
         seedMessage={additionalPrompt}
         seedFiles={promptHelperSeedFiles}
         seedFileLabels={promptHelperSeedLabels}

@@ -20,7 +20,7 @@ export const PHOTO_LAB_MODES = [
     icon: BriefcaseBusiness,
     accent: 'from-primary/30 to-cyan-400/20',
     promptPlaceholder:
-      'Example: Soft smile, light blazer, natural office background.',
+      'Example: Light beige blazer and a soft professional smile.',
     uploadHint: 'Upload a clear face or upper-body photo.',
   },
   {
@@ -32,7 +32,7 @@ export const PHOTO_LAB_MODES = [
     icon: Sparkles,
     accent: 'from-amber-300/20 to-primary/25',
     promptPlaceholder:
-      'Example: Softer faded edges, cleaner scratches, warmer natural tones.',
+      'Example: Soft 1950s period colors, or keep the shop sign lettering exactly as in the source.',
     uploadHint: 'Upload an old, blurry, damaged, or black-and-white photo.',
   },
   {
@@ -44,7 +44,7 @@ export const PHOTO_LAB_MODES = [
     icon: WandSparkles,
     accent: 'from-cyan-400/20 to-primary/25',
     promptPlaceholder:
-      'Example: Dress the woman in the orange hooded puffer jacket from the reference. Fit it naturally to her body. Keep the result photorealistic.',
+      'Example: Dress the woman in the orange hooded puffer jacket from Image 2. Fit it naturally to her body.',
     uploadHint:
       'Upload the Main photo, add Other photos (up to 5), then write the user prompt.',
   },
@@ -83,7 +83,7 @@ export const PHOTO_LAB_MODES = [
     icon: Eraser,
     accent: 'from-rose-400/20 to-primary/25',
     promptPlaceholder:
-      "Example: Remove the seagulls near the man's feet.",
+      "Example: Remove only the seagulls near the man's feet.",
     uploadHint:
       'Upload a photo, then paint what to remove and/or describe it.',
   },
@@ -95,8 +95,7 @@ export const PHOTO_LAB_MODES = [
       'Make soft, noisy, or hazy photos sharper and clearer - same shot, same person, same scene.',
     icon: ImagePlus,
     accent: 'from-emerald-300/20 to-cyan-400/20',
-    promptPlaceholder:
-      'Example: Clearer background details, less noise in shadows.',
+    promptPlaceholder: 'Example: More contrasty background.',
     uploadHint: 'Upload a soft, noisy, compressed, or hazy photo.',
   },
   {
@@ -108,7 +107,7 @@ export const PHOTO_LAB_MODES = [
     icon: Paintbrush,
     accent: 'from-fuchsia-400/20 to-primary/25',
     promptPlaceholder:
-      'Example: Softer skin on arms, cleaner shirt, warmer evening tones.',
+      'Example: Softer polish than usual, or clean crown and hairline flyaways more completely.',
     uploadHint: 'Upload a portrait, lifestyle, or social media photo.',
   },
   {
