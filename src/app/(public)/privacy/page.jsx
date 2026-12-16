@@ -10,6 +10,7 @@ export default function PrivacyPage() {
     <LegalDocument
       eyebrow="legal · privacy"
       title="Privacy Policy"
+      updatedDate="December 16, 2026"
       intro="This Privacy Policy explains what AI Style Generator collects, how we use it, and the choices you have. Operator and payment details may be updated as the business setup is finalized."
       sections={[
         {
@@ -49,8 +50,9 @@ export default function PrivacyPage() {
         {
           title: 'Storage and access',
           paragraphs: [
-            'Files and results may be stored with our hosting and storage providers (including cloud object storage) so we can deliver the service, show previews, and keep gallery items for registered users.',
-            'We are improving access controls for private user media. Avoid uploading highly sensitive documents or content you would not want processed by an online AI service.',
+            'Files and results may be stored with our hosting and storage providers (including cloud object storage) so we can deliver the service, show catalog previews, and keep gallery items for registered users.',
+            'Private user media (such as gallery saves, uploaded avatars, and temporary generation exports) is stored without public bucket access. The product issues short-lived signed links or serves files through authenticated API requests after checking that the signed-in user owns the item. Public marketing assets and catalog template previews may still be delivered through time-limited signed links so the site can show them without making the storage bucket openly listable.',
+            'Avoid uploading highly sensitive documents or content you would not want processed by an online AI service.',
           ],
         },
         {
