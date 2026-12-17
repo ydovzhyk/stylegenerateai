@@ -2085,6 +2085,7 @@ export default function PhotoLabPreviewTester() {
         modeTitle={selectedMode.title}
         maxPhotos={promptHelperMaxPhotos}
         restoreStyle={isRestoreColorizeMode ? restoreStyle : ''}
+        pictureStyle={isPhotoStylesMode ? pictureStyle : ''}
         seedMessage={additionalPrompt}
         seedFiles={promptHelperSeedFiles}
         seedFileLabels={promptHelperSeedLabels}

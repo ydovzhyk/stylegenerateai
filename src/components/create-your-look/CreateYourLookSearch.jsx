@@ -26,6 +26,7 @@ import Text from '@/components/shared/text/Text'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 const YOUR_LOOK_RAIL_LIMIT = 30
+const NEWEST_FILTER = 'Newest'
 
 function getPageSize(width) {
   if (width < 640) return 5
@@ -49,9 +50,32 @@ function TranslatedInlineText({ text, className, caseMode = 'auto' }) {
   return <span className={className}>{translated}</span>
 }
 
-const RAIL_MODES = ['latest', 'oldest', 'middle']
-function getRandomRailMode() {
-  return RAIL_MODES[Math.floor(Math.random() * RAIL_MODES.length)]
+// Default All rail: random cut of the catalog so reloads / All clicks show different templates.
+// Newest button still forces latest explicitly; All may also land on latest by chance.
+const ALL_BROWSE_RAIL_MODES = ['latest', 'oldest', 'middle']
+
+function getRandomAllBrowseRailMode(previousMode = '', { avoidPrevious = false } = {}) {
+  const previous = String(previousMode || '')
+  let pool = ALL_BROWSE_RAIL_MODES
+
+  if (avoidPrevious && previous && ALL_BROWSE_RAIL_MODES.includes(previous)) {
+    const alternatives = ALL_BROWSE_RAIL_MODES.filter((mode) => mode !== previous)
+    if (alternatives.length) pool = alternatives
+  }
+
+  return pool[Math.floor(Math.random() * pool.length)]
+}
+
+function getRandomMiddleRailStart() {
+  return Number((0.15 + Math.random() * 0.7).toFixed(4))
+}
+
+function getAllBrowseRailParams(previous = {}, { avoidPrevious = false } = {}) {
+  const railMode = getRandomAllBrowseRailMode(previous?.railMode, { avoidPrevious })
+  return {
+    railMode,
+    railStart: railMode === 'middle' ? getRandomMiddleRailStart() : 0,
+  }
 }
 
 export default function CreateYourLookSearch() {
@@ -86,19 +110,23 @@ export default function CreateYourLookSearch() {
       (!appliedSearchParams?.selectedCategory ||
         appliedSearchParams.selectedCategory === 'All')
 
-    const railMode = isDefaultRail
-      ? getRandomRailMode()
-      : appliedSearchParams?.railMode || 'latest'
+    // Fresh session: true random among latest/oldest/middle (do not treat slice defaults as "previous").
+    const browseRail = isDefaultRail
+      ? getAllBrowseRailParams()
+      : {
+          railMode: appliedSearchParams?.railMode || 'latest',
+          railStart: appliedSearchParams?.railStart || 0.35,
+        }
 
     const nextParams = {
       ...appliedSearchParams,
-      railMode,
+      ...browseRail,
       page: appliedSearchParams?.page || 1,
       limit: YOUR_LOOK_RAIL_LIMIT,
     }
 
     if (isDefaultRail) {
-      dispatch(setCreateYourLookSearchParams({ railMode }))
+      dispatch(setCreateYourLookSearchParams(browseRail))
     }
 
     dispatch(
@@ -167,7 +195,8 @@ export default function CreateYourLookSearch() {
 
   const isSearchMode =
     Boolean(appliedSearchParams?.query) ||
-    appliedSearchParams?.selectedCategory !== 'All'
+    (appliedSearchParams?.selectedCategory &&
+      appliedSearchParams.selectedCategory !== 'All')
 
   useEffect(() => {
     if (page > pages.length - 1) {
@@ -179,7 +208,10 @@ export default function CreateYourLookSearch() {
     const previousSelectedCategory = previousSelectedCategoryRef.current
     previousSelectedCategoryRef.current = localSelectedCategory
 
-    if (localSelectedCategory === 'All') {
+    if (
+      localSelectedCategory === 'All' ||
+      localSelectedCategory === NEWEST_FILTER
+    ) {
       setPage(0)
       return
     }
@@ -203,6 +235,10 @@ export default function CreateYourLookSearch() {
   } = {}) => {
     const normalizedQuery = String(query || '').trim()
     const normalizedCategory = category || 'All'
+    const isNewest = normalizedCategory === NEWEST_FILTER
+    const isDefaultAllRail =
+      !normalizedQuery &&
+      (!normalizedCategory || normalizedCategory === 'All')
 
     let searchQuery = normalizedQuery
 
@@ -217,11 +253,23 @@ export default function CreateYourLookSearch() {
       )
     }
 
+    // All (no query): random latest/oldest/middle (+ random middle cut). Avoid repeating last mode on re-click.
+    // Newest: always createdAt desc. Other categories: keep current rail params (ignored by BE when filtered).
+    const browseRail = isNewest
+      ? { railMode: 'latest', railStart: 0 }
+      : isDefaultAllRail
+        ? getAllBrowseRailParams(appliedSearchParams, { avoidPrevious: true })
+        : {
+            railMode: appliedSearchParams?.railMode || 'latest',
+            railStart: appliedSearchParams?.railStart || 0.35,
+          }
+
     const nextParams = {
       query: searchQuery,
       selectedCategory: normalizedCategory,
       page: 1,
       limit: YOUR_LOOK_RAIL_LIMIT,
+      ...browseRail,
     }
 
     dispatch(setIsManualSearch(true))
@@ -246,7 +294,7 @@ export default function CreateYourLookSearch() {
     const nextCategory = categoryValue || 'All'
     setLocalSelectedCategory(nextCategory)
 
-    if (nextCategory === 'All') {
+    if (nextCategory === 'All' || nextCategory === NEWEST_FILTER) {
       setPage(0)
     }
 
@@ -324,6 +372,19 @@ export default function CreateYourLookSearch() {
                 {searchStats.totalTemplates}
               </span>
             </span>
+          </Button>
+
+          <Button
+            type="button"
+            variant={
+              localSelectedCategory === NEWEST_FILTER ? 'primary' : 'secondary'
+            }
+            onClick={() => handleCategorySelect(NEWEST_FILTER)}
+            disabled={yourLookSearchLoading}
+            size="sm"
+            className="rounded-full px-5"
+          >
+            <TranslatedInlineText text="Newest" />
           </Button>
 
           {hasPrev ? (

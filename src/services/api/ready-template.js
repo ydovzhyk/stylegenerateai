@@ -45,15 +45,18 @@ export const axiosGetYourLookPreviewTemplates = async (params = {}) => {
 }
 
 export const axiosGetYourLookSearchTemplates = async (params = {}) => {
-  const { query, selectedCategory, page, limit, railMode } = params
+  const { query, selectedCategory, page, limit, railMode, railStart } = params
+  const isNewestFilter = String(selectedCategory || '').trim() === 'Newest'
 
   const { data } = await instance.get('/ready-templates/get-your-look-search', {
     params: {
       query,
-      category: selectedCategory,
+      // "Newest" is a UI sort filter, not a real category.
+      category: isNewestFilter ? 'All' : selectedCategory,
       limit,
       page,
-      railMode,
+      railMode: isNewestFilter ? 'latest' : railMode,
+      railStart: isNewestFilter ? undefined : railStart,
     },
   })
 

@@ -6,6 +6,8 @@ import Input from '@/components/shared/input/Input'
 import Photo from '@/components/shared/photo/Photo'
 import Text from '@/components/shared/text/Text'
 import ImagePreviewModal from '@/components/shared/image-preview-modal/ImagePreviewModal'
+import PromptHelperModal from '@/components/shared/prompt-helper/PromptHelperModal'
+import PromptHelperTriggerButton from '@/components/shared/prompt-helper/PromptHelperTriggerButton'
 import { dataUrlToFile } from '@/utils/files/dataUrlToFile'
 import {
   PHOTO_CHECK_FAILED_MESSAGE,
@@ -89,6 +91,7 @@ export default function TemplatePreviewGenerator({
   const [generationError, setGenerationError] = useState('')
   const [isGeneratedPreviewOpen, setIsGeneratedPreviewOpen] = useState(false)
   const [imageChecks, setImageChecks] = useState({})
+  const [promptHelperOpen, setPromptHelperOpen] = useState(false)
   const moderationSerialRef = useRef(new Map())
 
   const previewSourceKey = useMemo(() => {
@@ -580,13 +583,26 @@ export default function TemplatePreviewGenerator({
 
         <div className="space-y-5">
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <Text
+                as="p"
+                variant="body-sm"
+                color="soft"
+                caseMode="sentence"
+              >
+                Generation prompt
+              </Text>
+              <PromptHelperTriggerButton
+                disabled={disabled || isGenerating}
+                onClick={() => setPromptHelperOpen(true)}
+              />
+            </div>
             <Input
               id="template-generation-prompt"
               as="textarea"
               rows={10}
-              label="Generation prompt"
               placeholder="Ultra-realistic studio portrait, preserve natural skin pores, fine hair strands, cinematic soft light..."
-              hint="You can edit the prompt and regenerate until the result looks right."
+              hint="Help with prompt: upload the scene example in the helper, ask for a full prompt, then Use prompt here."
               caseMode="sentence"
               value={generationPrompt}
               onChange={(e) => setGenerationPrompt(e.target.value)}
@@ -798,6 +814,20 @@ export default function TemplatePreviewGenerator({
         src={generatedPreview}
         alt="Generated result full size"
         title="Preview"
+      />
+
+      <PromptHelperModal
+        open={promptHelperOpen}
+        onClose={() => setPromptHelperOpen(false)}
+        productKey="ready_template"
+        modeId="scene_from_ref"
+        modeTitle="Scene from reference"
+        maxPhotos={6}
+        seedMessage={generationPrompt}
+        onUsePrompt={(nextPrompt) => {
+          setGenerationPrompt(String(nextPrompt || '').trim())
+          setPromptHelperOpen(false)
+        }}
       />
     </div>
   )

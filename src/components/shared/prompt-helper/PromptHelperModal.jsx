@@ -77,6 +77,7 @@ export default function PromptHelperModal({
   maxPhotos = 1,
   durationSeconds = null,
   restoreStyle = '',
+  pictureStyle = '',
   seedMessage = '',
   contextImageUrl = '',
   contextImageLabel = 'Template look',
@@ -89,8 +90,9 @@ export default function PromptHelperModal({
         productKey,
         modeId,
         durationSeconds,
+        pictureStyle,
       }),
-    [productKey, modeId, durationSeconds],
+    [productKey, modeId, durationSeconds, pictureStyle],
   )
   const fileInputRef = useRef(null)
   const listRef = useRef(null)
@@ -119,11 +121,19 @@ export default function PromptHelperModal({
   const resolvedContextUrl = String(contextImageUrl || '').trim()
   const resolvedContextLabel =
     String(contextImageLabel || '').trim() || 'Template look'
-  const generationSessionKey = `${productKey}::${modeId}`
+  const generationSessionKey = [
+    productKey,
+    modeId,
+    restoreStyle ? `restore:${restoreStyle}` : '',
+    pictureStyle ? `picture:${pictureStyle}` : '',
+  ]
+    .filter(Boolean)
+    .join('::')
 
   const usesImageNumberLabels =
     (productKey === 'photo_lab' &&
       (modeId === 'smart_edit' || modeId === 'free_prompt')) ||
+    (productKey === 'ready_template' && modeId === 'scene_from_ref') ||
     (productKey === 'animate' && modeId === 'prompt_refs')
 
   const labelForPendingIndex = (index) => {
@@ -323,8 +333,10 @@ export default function PromptHelperModal({
           src: reviewPreviews[index],
           label: PROMPT_HELPER_EXTRA_PHOTO_LABEL,
         }))
-        .filter((entry) => entry.src),
-    [reviewFiles, reviewPreviews],
+        .filter(
+          (entry) => entry.src && reviewBubbleKeys.has(entry.key),
+        ),
+    [reviewFiles, reviewPreviews, reviewBubbleKeys],
   )
   const showComposerContextChip =
     Boolean(resolvedContextUrl) &&
@@ -412,8 +424,25 @@ export default function PromptHelperModal({
     }
   }
 
+  const allowsPhotoOnlySend =
+    productKey === 'ready_template' && modeId === 'scene_from_ref'
+  const hasAttachedPhotos = pendingFiles.length > 0 || reviewFiles.length > 0
+  // Photo-only Send needs a non-empty API message. Real rules live in the BE
+  // scene_from_ref brief and apply on every turn - including when the admin
+  // types their own note. Do not put long instructions here or they vanish
+  // as soon as the draft is not empty.
+  const sceneFromRefDefaultMessage =
+    'Write the generation prompt from the attached scene photo.'
+  const canSend =
+    !loading &&
+    (Boolean(draft.trim()) || (allowsPhotoOnlySend && hasAttachedPhotos))
+
   const handleSend = async () => {
-    const text = draft.trim()
+    const text =
+      draft.trim() ||
+      (allowsPhotoOnlySend && hasAttachedPhotos
+        ? sceneFromRefDefaultMessage
+        : '')
     if (!text || loading) return
 
     if (photosPending) {
@@ -483,6 +512,9 @@ export default function PromptHelperModal({
     setMessages((prev) => [...prev, userMessage])
     setDraft('')
     setComposerVisibleKeys(new Set())
+    // Hide Extra photo chips immediately (already shown in the sent bubble).
+    // Keep reviewFiles in memory until the reply succeeds so a failed ask can retry.
+    setReviewBubbleKeys(new Set())
     if (fileInputRef.current) fileInputRef.current.value = ''
 
     // Local spam gate: after N steered off-topic replies, do not call the API.
@@ -517,6 +549,7 @@ export default function PromptHelperModal({
         modeId,
         durationSeconds,
         restoreStyle,
+        pictureStyle,
         photos: photosForRequest,
         photoLabels: photoLabelsForRequest,
         contextImageUrl: resolvedContextUrl,
@@ -599,12 +632,15 @@ export default function PromptHelperModal({
               caseMode="sentence"
               className="mt-1"
             >
-              {modeTitle}. Describe what you want - I will draft a ready prompt
-              {resolvedContextUrl
-                ? '. Template look is attached automatically; add your source photo for hair/personal overrides.'
-                : resolvedMaxPhotos > 0
-                  ? ', with optional photo refs.'
-                  : '.'}
+              {allowsPhotoOnlySend
+                ? `${modeTitle}. Upload the scene photo and press Send - text is optional.`
+                : `${modeTitle}. Describe what you want - I will draft a ready prompt${
+                    resolvedContextUrl
+                      ? '. Template look is attached automatically; add your source photo for hair/personal overrides.'
+                      : resolvedMaxPhotos > 0
+                        ? ', with optional photo refs.'
+                        : '.'
+                  }`}
             </Text>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -783,7 +819,11 @@ export default function PromptHelperModal({
             <Input
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
-              placeholder="Describe the result you want…"
+              placeholder={
+                allowsPhotoOnlySend
+                  ? 'Optional note… or just Send with the photo'
+                  : 'Describe the result you want…'
+              }
               disabled={loading}
               className="min-w-0 flex-1"
               inputClassName="!h-11 !min-h-11 !rounded-full !py-0"
@@ -791,7 +831,7 @@ export default function PromptHelperModal({
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && !event.shiftKey) {
                   event.preventDefault()
-                  void handleSend()
+                  if (canSend) void handleSend()
                 }
               }}
             />
@@ -800,7 +840,7 @@ export default function PromptHelperModal({
               type="button"
               variant="primary"
               size="md"
-              disabled={loading || !draft.trim()}
+              disabled={!canSend}
               onClick={() => void handleSend()}
               className="h-11 shrink-0 gap-2 !rounded-full"
               leftIcon={<Sparkles size={15} />}

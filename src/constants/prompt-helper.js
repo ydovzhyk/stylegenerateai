@@ -69,6 +69,37 @@ const PROMPT_HELPER_MODE_COPY = {
       'Example: Thicker outlines, or keep a hint of the outdoor background.',
     userPromptHint:
       'Optional. Pick a style, then press Generate with no prompt. Add a prompt only if something still bothers you after that.',
+    byPictureStyle: {
+      coloring_page: {
+        example:
+          'Example: Thicker outlines, or a faint simplified Mayan pyramid backdrop behind the subject.',
+        userPromptHint:
+          'Optional. Press Generate with no prompt for the coloring-page look. Add a prompt only if something still bothers you (outline weight, simplified backdrop theme, protect lettering).',
+      },
+      cartoon: {
+        example:
+          'Example: Keep a hint of the outdoor background, or a simplified themed setting behind the subject.',
+        userPromptHint:
+          'Optional. Press Generate with no prompt for the cartoon look. Add a prompt only if something still bothers you (background mood, simplified setting, softer stylization).',
+      },
+      sticker: {
+        example:
+          'Example: Thicker white contour, or cut closer to the silhouette.',
+        userPromptHint:
+          'Optional. Press Generate with no prompt for the sticker look. Add a prompt only if something still bothers you (contour thickness, cut closer).',
+      },
+      clipart: {
+        example: 'Example: Fewer colors, or thicker outline weight.',
+        userPromptHint:
+          'Optional. Press Generate with no prompt for the clipart look. Add a prompt only if something still bothers you (fewer colors, simpler shapes, outline weight).',
+      },
+      professional_snapshot: {
+        example:
+          'Example: Warmer seamless backdrop, or softer key light.',
+        userPromptHint:
+          'Optional. Press Generate with no prompt for the studio look. Add a prompt only if something still bothers you (backdrop tone, softer light, less contrast).',
+      },
+    },
   },
   'animate:instagram_photo': {
     exampleForDuration: (seconds) =>
@@ -112,6 +143,13 @@ const PROMPT_HELPER_MODE_COPY = {
     userPromptHint:
       'Optional. Press Generate with no prompt for the template look. Add a prompt only if something still bothers you (keep your hair, change pose, small appearance tweak).',
   },
+  'ready_template:scene_from_ref': {
+    freeStyle: true,
+    example:
+      'Example: Upload the scene photo and press Send - no text needed. Or add a short note (e.g. no captions).',
+    userPromptHint:
+      'Upload the scene photo in the helper and Send; Use prompt fills Generation prompt.',
+  },
 }
 
 function resolvePromptHelperCopyKey(productKey = '', modeId = '') {
@@ -129,6 +167,12 @@ function resolvePromptHelperCopyKey(productKey = '', modeId = '') {
   return exact
 }
 
+function resolvePictureStyleCopy(entry, pictureStyle = '') {
+  const style = String(pictureStyle || '').trim()
+  if (!entry?.byPictureStyle || !style) return null
+  return entry.byPictureStyle[style] || null
+}
+
 /**
  * Empty-state copy inside Help with prompt (intro + mode Example).
  */
@@ -136,19 +180,22 @@ export function getPromptHelperEmptyState({
   productKey = '',
   modeId = '',
   durationSeconds = null,
+  pictureStyle = '',
 } = {}) {
   const key = resolvePromptHelperCopyKey(productKey, modeId)
   const entry = PROMPT_HELPER_MODE_COPY[key] || null
+  const styleCopy = resolvePictureStyleCopy(entry, pictureStyle)
   const freeStyle = Boolean(entry?.freeStyle)
   const seconds = Number(durationSeconds)
   const example =
-    entry &&
+    styleCopy?.example ||
+    (entry &&
     typeof entry.exampleForDuration === 'function' &&
     Number.isFinite(seconds) &&
     seconds > 0
       ? entry.exampleForDuration(Math.round(seconds))
       : entry?.example ||
-        'Example: Describe what you want to change - keep it short and specific.'
+        'Example: Describe what you want to change - keep it short and specific.')
 
   return {
     freeStyle,
@@ -165,9 +212,12 @@ export function getPromptHelperEmptyState({
 export function getPromptHelperUserPromptHint({
   productKey = '',
   modeId = '',
+  pictureStyle = '',
 } = {}) {
   const key = resolvePromptHelperCopyKey(productKey, modeId)
-  return PROMPT_HELPER_MODE_COPY[key]?.userPromptHint || ''
+  const entry = PROMPT_HELPER_MODE_COPY[key] || null
+  const styleCopy = resolvePictureStyleCopy(entry, pictureStyle)
+  return styleCopy?.userPromptHint || entry?.userPromptHint || ''
 }
 
 /** After this many steered off-topic replies, further asks are blocked locally. */

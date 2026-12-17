@@ -1588,6 +1588,7 @@ export default function AiImageWorkspace({
   const promptHelperHint = getPromptHelperUserPromptHint({
     productKey: promptHelperProductKey,
     modeId: promptHelperModeId,
+    pictureStyle: isPhotoStylesMode ? resolvedPictureStyle : '',
   })
   const userPromptMaxLength = resolveUserPromptMaxLength({
     isFreePrompt: isFreePromptMode,
@@ -2341,6 +2342,7 @@ export default function AiImageWorkspace({
         modeTitle={promptHelperModeTitle}
         maxPhotos={promptHelperMaxPhotos}
         restoreStyle={isRestoreColorizeMode ? restoreStyle : ''}
+        pictureStyle={isPhotoStylesMode ? resolvedPictureStyle : ''}
         seedMessage={extraPrompt}
         contextImageUrl={promptHelperContextImageUrl}
         contextImageLabel="Template look"

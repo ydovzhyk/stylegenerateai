@@ -220,9 +220,18 @@ export default function CreateYourLookDefaultTemplatesRail() {
   const isAdmin = user?.role === 'admin'
   const [templateToDelete, setTemplateToDelete] = useState(null)
 
+  const isNewestMode = searchParams.selectedCategory === 'Newest'
   const isSearchMode =
     searchParams.query ||
-    (searchParams.selectedCategory && searchParams.selectedCategory !== 'All')
+    (searchParams.selectedCategory &&
+      searchParams.selectedCategory !== 'All')
+
+  const railFilterKey = [
+    searchParams?.query || '',
+    searchParams?.selectedCategory || 'All',
+    searchParams?.railMode || 'latest',
+    searchParams?.railStart ?? '',
+  ].join('|')
 
   const templates = useMemo(
     () =>
@@ -240,9 +249,11 @@ export default function CreateYourLookDefaultTemplatesRail() {
   }, [categories])
 
   const railText = useTranslate(
-    isSearchMode
-      ? `Found ${templatesRaw.length} templates matching your search`
-      : `Explore ${totalTemplates || templates.length} curated templates and find the look that reflects your individuality best.`,
+    isNewestMode && !searchParams.query
+      ? `Showing the newest ${templatesRaw.length} templates`
+      : isSearchMode
+        ? `Found ${templatesRaw.length} templates matching your search`
+        : `Explore ${totalTemplates || templates.length} curated templates and find the look that reflects your individuality best.`,
     { caseMode: 'sentence' },
   )
 
@@ -255,6 +266,7 @@ export default function CreateYourLookDefaultTemplatesRail() {
   const resumeTimerRef = useRef(null)
   const progressSmoothTimerRef = useRef(null)
   const previousTemplatesCountRef = useRef(0)
+  const pendingScrollResetRef = useRef(false)
   const isAppendingRef = useRef(false)
   const isDraggingProgressRef = useRef(false)
   const isProgressSmoothingRef = useRef(false)
@@ -503,10 +515,39 @@ export default function CreateYourLookDefaultTemplatesRail() {
     const loopWidth = getLoopWidth(trackNode, templates.length)
     firstTrackWidthRef.current = loopWidth
 
-    if (loopWidth > 0) {
-      node.scrollLeft = node.scrollLeft % loopWidth || 1
+    if (loopWidth <= 0) return
+
+    if (pendingScrollResetRef.current) {
+      node.scrollLeft = 0
+      return
     }
+
+    node.scrollLeft = node.scrollLeft % loopWidth || 1
   }, [renderedTemplates, shouldLoop, templates.length])
+
+  // New filter / sort must start the rail from the beginning.
+  // Without this, replace loads keep the previous scrollLeft (or loop modulo).
+  useEffect(() => {
+    pendingScrollResetRef.current = true
+    previousTemplatesCountRef.current = 0
+
+    const node = containerRef.current
+    if (!node) return
+
+    node.scrollLeft = 0
+    applyThumbOffset(0)
+  }, [applyThumbOffset, railFilterKey])
+
+  useEffect(() => {
+    if (!pendingScrollResetRef.current) return
+
+    const node = containerRef.current
+    if (!node) return
+
+    node.scrollLeft = 0
+    applyThumbOffset(0)
+    pendingScrollResetRef.current = false
+  }, [applyThumbOffset, templates])
 
   const handlePrev = useCallback(() => {
     const node = containerRef.current

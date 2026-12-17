@@ -48,6 +48,7 @@ const initialState = {
     page: 1,
     limit: 30,
     railMode: 'latest',
+    railStart: 0.35,
   },
   hasMoreSearchResults: false,
   yourLookSearchLoading: false,
@@ -109,6 +110,7 @@ const readyTemplate = createSlice({
         page: 1,
         limit: 30,
         railMode: 'latest',
+        railStart: 0.35,
       }
     },
     setIsManualSearch: (state, action) => {
