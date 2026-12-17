@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useDispatch, useSelector } from 'react-redux'
 
 import Input from '@/components/shared/input/Input'
 import Button from '@/components/shared/button/Button'
+import AvatarCropModal from '@/components/shared/avatar-crop-modal/AvatarCropModal'
 import ConfirmModal from '@/components/shared/confirm-modal/ConfirmModal'
 import Photo from '@/components/shared/photo/Photo'
 import Text from '@/components/shared/text/Text'
@@ -42,6 +43,8 @@ export default function SettingsPage() {
   const [avatarPreview, setAvatarPreview] = useState('')
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+  const [cropSource, setCropSource] = useState(null)
+  const avatarInputRef = useRef(null)
 
   const tAvatarAlt = useTranslate('User avatar preview', {
     caseMode: 'sentence',
@@ -100,15 +103,55 @@ export default function SettingsPage() {
 
   const previewSrc = avatarPreview || defaultAvatar || ''
 
-  const onAvatarChange = async (e) => {
-    const file = e.target.files?.[0] || null
+  const clearAvatarInput = () => {
+    if (avatarInputRef.current) {
+      avatarInputRef.current.value = ''
+    }
+  }
 
-    setValue('avatarFile', file, {
+  const closeCropModal = () => {
+    if (cropSource?.url) {
+      URL.revokeObjectURL(cropSource.url)
+    }
+    setCropSource(null)
+    clearAvatarInput()
+  }
+
+  const onAvatarChange = (e) => {
+    const file = e.target.files?.[0] || null
+    if (!file) return
+
+    if (!String(file.type || '').startsWith('image/')) {
+      setValue('avatarFile', null, {
+        shouldDirty: true,
+        shouldValidate: true,
+      })
+      setError('avatarFile', {
+        type: 'validate',
+        message: 'Only image files are allowed',
+      })
+      clearAvatarInput()
+      return
+    }
+
+    if (cropSource?.url) {
+      URL.revokeObjectURL(cropSource.url)
+    }
+
+    setCropSource({
+      url: URL.createObjectURL(file),
+      name: file.name || 'avatar.jpg',
+      type: file.type || 'image/jpeg',
+    })
+  }
+
+  const handleCropConfirm = async (croppedFile) => {
+    setValue('avatarFile', croppedFile, {
       shouldDirty: true,
       shouldValidate: true,
     })
-
     await trigger('avatarFile')
+    closeCropModal()
   }
 
   const onSubmit = async (values) => {
@@ -235,8 +278,9 @@ export default function SettingsPage() {
 
               <label className="flex min-h-[260px] w-full cursor-pointer flex-col items-center justify-center rounded-[24px] border border-dashed border-white/15 bg-background-soft/70 p-5 text-center transition hover:border-primary/60 hover:bg-background-soft sm:min-h-[300px] lg:min-h-[340px]">
                 <input
+                  ref={avatarInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   className="hidden"
                   onChange={onAvatarChange}
                 />
@@ -277,7 +321,7 @@ export default function SettingsPage() {
                   caseMode="sentence"
                   className="mt-3 max-w-[220px] leading-5"
                 >
-                  Upload JPG, PNG, or WEBP image.
+                  Upload JPG, PNG, or WEBP, then crop to fit.
                 </Text>
               </label>
 
@@ -510,6 +554,16 @@ export default function SettingsPage() {
           </div>
         </div>
       </form>
+
+      <AvatarCropModal
+        key={cropSource?.url || 'avatar-crop'}
+        open={Boolean(cropSource?.url)}
+        imageSrc={cropSource?.url || ''}
+        originalFileName={cropSource?.name || 'avatar.jpg'}
+        originalMimeType={cropSource?.type || 'image/jpeg'}
+        onCancel={closeCropModal}
+        onConfirm={handleCropConfirm}
+      />
 
       <ConfirmModal
         open={isDeleteModalOpen}
