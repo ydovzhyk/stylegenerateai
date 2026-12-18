@@ -13,6 +13,7 @@ export default function robots() {
         '/animate-preview',
         '/cost-report',
         '/error-logs',
+        '/generation-load',
         '/my-gallery',
         '/settings',
         '/lab/',

@@ -35,6 +35,7 @@ const ClientLayout = ({ children }) => {
     { href: '/animate-preview', label: 'Animate Preview' },
     { href: '/cost-report', label: 'Cost Report' },
     { href: '/error-logs', label: 'Error Logs' },
+    { href: '/generation-load', label: 'Generation Load' },
   ]
 
   return (

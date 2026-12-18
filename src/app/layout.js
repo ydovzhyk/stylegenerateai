@@ -7,6 +7,7 @@ import AuthProvider from '@/providers/AuthProvider'
 import ToastListener from '../providers/ToastListener'
 import { ToastContainer } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
+import GenerationQueueListener from '@/components/shared/generation/GenerationQueueListener'
 
 const nunitoSans = Nunito_Sans({
   subsets: ['latin', 'cyrillic'],
@@ -48,6 +49,7 @@ export default function RootLayout({ children }) {
           <LanguageProvider>
             <AuthProvider />
             <ToastListener />
+            <GenerationQueueListener />
             <ToastContainer
               position="top-right"
               autoClose={3200}

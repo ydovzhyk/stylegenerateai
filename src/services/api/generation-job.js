@@ -180,6 +180,23 @@ export async function waitForGenerationJob(
       throw error
     }
 
+    // queued + processing both keep polling; surface queue copy for UI hooks.
+    if (
+      typeof window !== 'undefined' &&
+      status?.status === 'queued' &&
+      status?.queueMessage
+    ) {
+      window.dispatchEvent(
+        new CustomEvent('generation-queue', {
+          detail: {
+            jobId,
+            queuePosition: status.queuePosition || 0,
+            queueMessage: status.queueMessage,
+          },
+        }),
+      )
+    }
+
     const nextDelay = Number(status?.pollAfterMs)
     delayMs = Number.isFinite(nextDelay)
       ? Math.min(MAX_POLL_MS, Math.max(1000, nextDelay))
@@ -211,7 +228,11 @@ export async function resolveGenerationResponse(data, context) {
     return data
   }
 
-  if (data?.status && data.status !== 'processing') {
+  if (
+    data?.status &&
+    data.status !== 'processing' &&
+    data.status !== 'queued'
+  ) {
     return data
   }
 
