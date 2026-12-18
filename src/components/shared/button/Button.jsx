@@ -4,7 +4,7 @@ import clsx from 'clsx'
 import { useTranslate } from '@/utils/translate/translate'
 
 const baseClasses =
-  'inline-flex items-center justify-center gap-2 border font-semibold transition-[background-color,border-color,color,box-shadow,transform] duration-300 disabled:cursor-not-allowed disabled:opacity-55'
+  'inline-flex items-center gap-2 border font-semibold transition-[background-color,border-color,color,box-shadow,transform] duration-300 disabled:cursor-not-allowed disabled:opacity-55'
 
 const shapeClasses = {
   pill: 'rounded-full',
@@ -84,6 +84,7 @@ export default function Button({
   const resolvedVariant = variantClasses[variant] ? variant : 'primary'
   const resolvedShape = shapeClasses[shape] ? shape : 'pill'
   const resolvedSize = sizeClasses[size] ? size : 'md'
+  const hasSideVisual = Boolean(leftIcon || rightIcon || leftImage || rightImage)
 
   const textToTranslate =
     translate && isPrimitiveText(children) ? String(children) : ''
@@ -105,6 +106,12 @@ export default function Button({
       aria-pressed={active ? true : undefined}
       className={clsx(
         baseClasses,
+        // Full-width / icon+label pills pack from the start (no hollow center gap).
+        // Plain compact buttons stay centered. Also force text-left - native
+        // <button> defaults to text-align:center, which shoved wrapped labels.
+        (fullWidth || hasSideVisual) && !iconOnly
+          ? 'justify-start text-left'
+          : 'justify-center',
         shapeClasses[resolvedShape],
         active && activeVariantClasses[resolvedVariant]
           ? activeVariantClasses[resolvedVariant]
@@ -120,12 +127,23 @@ export default function Button({
       {loading ? (
         <>
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-          {!iconOnly ? <span>{resolvedLoadingText}</span> : null}
+          {!iconOnly ? <span className="text-left">{resolvedLoadingText}</span> : null}
         </>
       ) : (
         <>
           <SideVisual icon={leftIcon} image={leftImage} alt={leftImageAlt} />
-          {content ? <span className="min-w-0">{content}</span> : null}
+          {content ? (
+            <span
+              className={clsx(
+                // Keep label packed next to the icon - flex-1 left a hollow gap
+                // in full-width setting pills when text wrapped.
+                'min-w-0 text-left leading-snug',
+                hasSideVisual && !iconOnly && 'break-words',
+              )}
+            >
+              {content}
+            </span>
+          ) : null}
           <SideVisual icon={rightIcon} image={rightImage} alt={rightImageAlt} />
         </>
       )}

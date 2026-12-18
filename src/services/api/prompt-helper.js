@@ -8,6 +8,8 @@ export async function axiosPromptHelperChat({
   durationSeconds,
   restoreStyle = '',
   pictureStyle = '',
+  tattooStyle = '',
+  paintingTechnique = '',
   photos = [],
   photoLabels = [],
   contextImageUrl = '',
@@ -36,6 +38,14 @@ export async function axiosPromptHelperChat({
   const safePictureStyle = String(pictureStyle || '').trim()
   if (safePictureStyle) {
     formData.append('pictureStyle', safePictureStyle)
+  }
+  const safeTattooStyle = String(tattooStyle || '').trim()
+  if (safeTattooStyle) {
+    formData.append('tattooStyle', safeTattooStyle)
+  }
+  const safePaintingTechnique = String(paintingTechnique || '').trim()
+  if (safePaintingTechnique) {
+    formData.append('paintingTechnique', safePaintingTechnique)
   }
   const safeContextUrl = String(contextImageUrl || '').trim()
   if (safeContextUrl) {

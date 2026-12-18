@@ -120,6 +120,9 @@ function SizeField({ id, label, value, onChange, suffix }) {
   )
 }
 
+const SETTINGS_PILL_CLASS =
+  'h-auto min-h-10 justify-start gap-2 px-3 py-2 text-left text-xs font-medium leading-snug [text-align:left] sm:px-4 sm:text-sm'
+
 function SourceButton({ label, uploaded, disabled, onClick }) {
   return (
     <Button
@@ -130,7 +133,7 @@ function SourceButton({ label, uploaded, disabled, onClick }) {
       disabled={disabled}
       fullWidth
       onClick={onClick}
-      className="h-10 min-h-10 justify-start gap-3 px-4 font-medium"
+      className={SETTINGS_PILL_CLASS}
       leftIcon={
         <span
           aria-hidden
@@ -161,7 +164,7 @@ function ChoiceGrid({ items, activeId, onSelect, disabled }) {
           disabled={disabled}
           fullWidth
           onClick={() => onSelect(item.id)}
-          className="h-10 min-h-10 justify-start px-4 text-left font-medium"
+          className={SETTINGS_PILL_CLASS}
         >
           {item.label}
         </Button>
@@ -646,15 +649,13 @@ export default function ImagineWorkspace({ mode }) {
               mode.id === 'wallpaper' ||
               mode.id === 'tattoo' ||
               mode.id === 'painting') && (
-            <div
-              className={clsx(
-                WORKSPACE_PREP_SETTINGS_CLASSNAME,
-                isHome ? 'px-0' : '',
-              )}
-            >
+            <div className={WORKSPACE_PREP_SETTINGS_CLASSNAME}>
               {isHome ? (
-                <>
-                  <div className="absolute right-3 top-3 z-20">
+                <div className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <Text as="p" variant="body" color="white" caseMode="sentence">
+                      Photos
+                    </Text>
                     <InfoHint
                       placement="bottom"
                       text="Your place is required. A design example is optional, even from another house or room. The result is one photo of your place."
@@ -662,7 +663,7 @@ export default function ImagineWorkspace({ mode }) {
                       align="end"
                     />
                   </div>
-                  <div className="mt-[calc(0.75rem+14px+0.75rem)] grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     <SourceButton
                       label="Your place"
                       uploaded={Boolean(placeFile)}
@@ -676,7 +677,7 @@ export default function ImagineWorkspace({ mode }) {
                       onClick={() => renovationInputRef.current?.click()}
                     />
                   </div>
-                </>
+                </div>
               ) : null}
 
               {mode.id === 'wallpaper' ? (
@@ -1258,7 +1259,26 @@ export default function ImagineWorkspace({ mode }) {
         modeId={mode?.id || ''}
         modeTitle={mode?.title || 'Imagine'}
         maxPhotos={mode?.id === 'home' ? 2 : 1}
+        tattooStyle={mode?.id === 'tattoo' ? tattooStyle : ''}
+        paintingTechnique={mode?.id === 'painting' ? technique : ''}
         seedMessage={prompt}
+        seedFiles={
+          mode?.id === 'home'
+            ? [placeFile, referenceFile].filter(Boolean)
+            : referenceFile
+              ? [referenceFile]
+              : []
+        }
+        seedFileLabels={
+          mode?.id === 'home'
+            ? [
+                ...(placeFile ? ['Your place'] : []),
+                ...(referenceFile ? ['Design example'] : []),
+              ]
+            : referenceFile
+              ? ['Reference photo']
+              : []
+        }
         onUsePrompt={(nextPrompt) => {
           setPrompt(
             String(nextPrompt || '').trim().slice(0, USER_PROMPT_FULL_MAX),

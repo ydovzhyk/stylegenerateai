@@ -116,26 +116,80 @@ const PROMPT_HELPER_MODE_COPY = {
       'Required. Describe the scene using Image 1 / Image 2 / Image 3 in upload order. The helper turns that into a full motion brief.',
   },
   'imagine:wallpaper': {
+    intro:
+      'With a reference photo, write only the change - or press Generate with an empty prompt to keep the photo. Without a photo, leave empty for a surprise, or ask the helper to draft a full photographic scene. Screen size stays in the UI (Computer / Phone / typed size).',
     example:
-      'Example: Replace the BMW with the latest Audi A5 and keep the dark color.',
+      'Example: Replace the BMW with the latest Audi A5 and keep the dark color. Or without a photo: New York at dusk from a wet rooftop, cooler shadows, natural haze.',
     userPromptHint:
-      'Optional with a reference photo (write only the change). Without a photo, describe the full wallpaper scene - or leave empty for a surprise.',
+      'Optional. With a photo: write only the change, or leave empty to keep it. Without a photo: leave empty for a surprise, or describe the full scene. Do not put pixel sizes in the prompt.',
   },
   'imagine:tattoo': {
-    example: 'Example: A small wolf under a thin crescent moon, fine-line style.',
+    intro:
+      'A prompt is required. Pick a Style above, then describe the flash design - or upload a reference and ask the helper to draft an extract brief. The mode already keeps a clean white-background sketch (not ink on skin).',
+    example:
+      'Example: A small wolf under a thin crescent moon, fine-line style. Or with a photo: Extract the tattoo from the reference onto a white background; keep the original design.',
     userPromptHint:
-      'Describe the tattoo idea: subject, style, and composition. The mode keeps it as a clean sketch on a plain background.',
+      'Required. Describe subject and composition. With Custom, include the tattoo style. Named styles (Fine line, etc.) are already applied by the button - do not restate them. Size in cm stays in the UI.',
+    byTattooStyle: {
+      custom: {
+        example:
+          'Example: A Japanese koi fish swimming upstream through swirling waves, surrounded by cherry blossoms, in a traditional Japanese tattoo style.',
+      },
+      fine_line: {
+        example:
+          'Example: A delicate butterfly surrounded by tiny wildflowers, with elegant flowing details and a graceful composition.',
+      },
+      stencil: {
+        example:
+          'Example: A fierce roaring tiger head facing forward, with sharp eyes, detailed fur patterns and a powerful expression.',
+      },
+      blackwork: {
+        example:
+          'Example: A mysterious raven perched on an ancient skull, surrounded by thorny branches and dark botanical elements.',
+      },
+      symbolic: {
+        example:
+          'Example: A crescent moon embracing a small sun, symbolizing harmony, inner strength and the balance of opposites.',
+      },
+    },
   },
   'imagine:home': {
-    example: 'Example: Warm Scandinavian living room with oak floors and a linen sofa.',
+    intro:
+      'Upload Your place first. Leave the prompt empty for a surprise redesign, or add a design example photo / short direction. The mode keeps the same place and camera.',
+    example:
+      'Example: Warm Scandinavian living room with oak floors and a linen sofa. Or with a design example: keep my blue sofa and match the rest to the example.',
     userPromptHint:
-      'Optional. Upload your place photo first. Add a prompt only for the design direction - the mode keeps the same room layout.',
+      'Optional. Empty prompt = surprise style (or follow the design example if uploaded). Add a prompt only for a specific design wish. Your place photo is required.',
   },
   'imagine:painting': {
+    intro:
+      'Pick the Look above. With a photo, you can press Generate with an empty prompt to recreate it in that look. Without a photo, describe the scene or name a work - the helper drafts the request.',
     example:
-      'Example: Oil painting, impressionist brushwork, warm evening light.',
+      'Example: Luncheon of the Boating Party - keep every figure, prop, and seating order. Or with a photo: leave empty to recreate it in the selected look.',
     userPromptHint:
-      'Describe subject, technique, and mood. Pick the look above; the prompt refines what the style buttons do not cover.',
+      'Optional with a photo (empty recreates it in the Look). Without a photo, describe the scene or famous work. Do not restate Oil/Pencil/etc. - the Look button already sets the medium. Canvas size stays in the UI.',
+    byPaintingTechnique: {
+      original: {
+        example:
+          'Example: Recreate Starry Night as the original painting - same sky, village, and cypress.',
+      },
+      photo: {
+        example:
+          'Example: A rainy Tokyo crosswalk at night as a photoreal camera capture, neon reflections on wet asphalt.',
+      },
+      oil: {
+        example:
+          'Example: A harbor at dusk with visible oil brushwork - keep the boats and quay exactly as described.',
+      },
+      pencil: {
+        example:
+          'Example: A quiet library aisle in graphite pencil, paper grain, soft hatching on the shelves.',
+      },
+      gouache: {
+        example:
+          'Example: A coastal cottage garden in opaque matte gouache, flat color shapes, soft wash edges.',
+      },
+    },
   },
   'ready_template:default': {
     example:
@@ -173,6 +227,18 @@ function resolvePictureStyleCopy(entry, pictureStyle = '') {
   return entry.byPictureStyle[style] || null
 }
 
+function resolveTattooStyleCopy(entry, tattooStyle = '') {
+  const style = String(tattooStyle || '').trim()
+  if (!entry?.byTattooStyle || !style) return null
+  return entry.byTattooStyle[style] || null
+}
+
+function resolvePaintingTechniqueCopy(entry, paintingTechnique = '') {
+  const technique = String(paintingTechnique || '').trim()
+  if (!entry?.byPaintingTechnique || !technique) return null
+  return entry.byPaintingTechnique[technique] || null
+}
+
 /**
  * Empty-state copy inside Help with prompt (intro + mode Example).
  */
@@ -181,10 +247,15 @@ export function getPromptHelperEmptyState({
   modeId = '',
   durationSeconds = null,
   pictureStyle = '',
+  tattooStyle = '',
+  paintingTechnique = '',
 } = {}) {
   const key = resolvePromptHelperCopyKey(productKey, modeId)
   const entry = PROMPT_HELPER_MODE_COPY[key] || null
-  const styleCopy = resolvePictureStyleCopy(entry, pictureStyle)
+  const styleCopy =
+    resolvePictureStyleCopy(entry, pictureStyle) ||
+    resolveTattooStyleCopy(entry, tattooStyle) ||
+    resolvePaintingTechniqueCopy(entry, paintingTechnique)
   const freeStyle = Boolean(entry?.freeStyle)
   const seconds = Number(durationSeconds)
   const example =
@@ -199,9 +270,11 @@ export function getPromptHelperEmptyState({
 
   return {
     freeStyle,
-    intro: freeStyle
-      ? PROMPT_HELPER_FREE_STYLE_INTRO
-      : PROMPT_HELPER_BASICS_INTRO,
+    intro:
+      (typeof entry?.intro === 'string' && entry.intro.trim()) ||
+      (freeStyle
+        ? PROMPT_HELPER_FREE_STYLE_INTRO
+        : PROMPT_HELPER_BASICS_INTRO),
     example,
   }
 }
@@ -213,10 +286,15 @@ export function getPromptHelperUserPromptHint({
   productKey = '',
   modeId = '',
   pictureStyle = '',
+  tattooStyle = '',
+  paintingTechnique = '',
 } = {}) {
   const key = resolvePromptHelperCopyKey(productKey, modeId)
   const entry = PROMPT_HELPER_MODE_COPY[key] || null
-  const styleCopy = resolvePictureStyleCopy(entry, pictureStyle)
+  const styleCopy =
+    resolvePictureStyleCopy(entry, pictureStyle) ||
+    resolveTattooStyleCopy(entry, tattooStyle) ||
+    resolvePaintingTechniqueCopy(entry, paintingTechnique)
   return styleCopy?.userPromptHint || entry?.userPromptHint || ''
 }
 

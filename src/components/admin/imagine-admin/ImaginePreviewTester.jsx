@@ -48,7 +48,7 @@ function ChoiceButton({ active, disabled, onClick, children, translate = true })
       disabled={disabled}
       onClick={onClick}
       translate={translate}
-      className="justify-start px-4 py-3 text-left font-medium"
+      className="h-auto min-h-10 justify-start gap-2 px-3 py-2 text-left text-xs font-medium leading-snug sm:px-4 sm:text-sm"
     >
       {children}
     </Button>
@@ -890,6 +890,8 @@ export default function ImaginePreviewTester() {
         modeId={selectedMode.id}
         modeTitle={selectedMode.title}
         maxPhotos={selectedMode.id === 'home' ? 2 : 1}
+        tattooStyle={selectedMode.id === 'tattoo' ? tattooStyle : ''}
+        paintingTechnique={selectedMode.id === 'painting' ? technique : ''}
         seedMessage={prompt}
         seedFiles={
           selectedMode.id === 'home'
@@ -900,9 +902,10 @@ export default function ImaginePreviewTester() {
         }
         seedFileLabels={
           selectedMode.id === 'home'
-            ? [placeFile, renovationFile]
-                .filter(Boolean)
-                .map((_, index) => (index === 0 ? 'Place photo' : 'Style example'))
+            ? [
+                ...(placeFile ? ['Place photo'] : []),
+                ...(renovationFile ? ['Style example'] : []),
+              ]
             : referenceFile
               ? ['Source photo']
               : []

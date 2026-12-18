@@ -768,7 +768,7 @@ export default function OnTheWallWorkspace() {
                   active={selected || uploaded}
                   fullWidth
                   onClick={() => handleWallSourceClick(index)}
-                  className="h-10 min-h-10 justify-start gap-3 px-4 font-medium"
+                  className="h-auto min-h-10 justify-start gap-2 px-3 py-2 text-left text-xs font-medium leading-snug sm:px-4 sm:text-sm"
                   leftIcon={<SourceDot uploaded={uploaded} />}
                 >
                   {label}

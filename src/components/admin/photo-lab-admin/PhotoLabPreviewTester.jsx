@@ -1182,7 +1182,7 @@ export default function PhotoLabPreviewTester() {
                         disabled={source.disabled}
                         fullWidth
                         onClick={source.onClick}
-                        className="h-auto min-h-10 justify-start gap-1.5 px-2.5 py-1.5 text-left text-[11px] font-medium leading-tight"
+                        className="h-auto min-h-10 justify-start gap-2 px-2.5 py-2 text-left text-[11px] font-medium leading-snug"
                         leftIcon={
                           <span
                             aria-hidden

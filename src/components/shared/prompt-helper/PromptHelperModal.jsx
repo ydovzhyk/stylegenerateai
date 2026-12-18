@@ -78,6 +78,8 @@ export default function PromptHelperModal({
   durationSeconds = null,
   restoreStyle = '',
   pictureStyle = '',
+  tattooStyle = '',
+  paintingTechnique = '',
   seedMessage = '',
   contextImageUrl = '',
   contextImageLabel = 'Template look',
@@ -91,16 +93,27 @@ export default function PromptHelperModal({
         modeId,
         durationSeconds,
         pictureStyle,
+        tattooStyle,
+        paintingTechnique,
       }),
-    [productKey, modeId, durationSeconds, pictureStyle],
+    [
+      productKey,
+      modeId,
+      durationSeconds,
+      pictureStyle,
+      tattooStyle,
+      paintingTechnique,
+    ],
   )
   const fileInputRef = useRef(null)
+  const composerInputRef = useRef(null)
   const listRef = useRef(null)
   const sessionKeyRef = useRef('')
   const messagesRef = useRef([])
   const pendingFilesRef = useRef([])
   const pendingPreviewsRef = useRef([])
   const reviewPreviewsRef = useRef([])
+  const wasLoadingRef = useRef(false)
   const [draft, setDraft] = useState('')
   const [pendingFiles, setPendingFiles] = useState([])
   const [pendingPreviews, setPendingPreviews] = useState([])
@@ -126,6 +139,8 @@ export default function PromptHelperModal({
     modeId,
     restoreStyle ? `restore:${restoreStyle}` : '',
     pictureStyle ? `picture:${pictureStyle}` : '',
+    tattooStyle ? `tattoo:${tattooStyle}` : '',
+    paintingTechnique ? `paint:${paintingTechnique}` : '',
   ]
     .filter(Boolean)
     .join('::')
@@ -298,6 +313,43 @@ export default function PromptHelperModal({
     if (!open || !listRef.current) return
     listRef.current.scrollTop = listRef.current.scrollHeight
   }, [messages, loading, open])
+
+  const focusComposer = () => {
+    window.requestAnimationFrame(() => {
+      const node = composerInputRef.current
+      if (!node || typeof node.focus !== 'function') return
+      node.focus({ preventScroll: true })
+    })
+  }
+
+  // Lock page scroll under the helper. Without this, lost input focus lets
+  // Space / arrows scroll the workspace behind the modal.
+  useEffect(() => {
+    if (!open) return undefined
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    focusComposer()
+
+    return () => {
+      document.body.style.overflow = previousOverflow
+    }
+  }, [open])
+
+  // disabled={loading} used to blur the composer; restore focus when the reply lands.
+  useEffect(() => {
+    if (!open) {
+      wasLoadingRef.current = false
+      return
+    }
+    if (loading) {
+      wasLoadingRef.current = true
+      return
+    }
+    if (!wasLoadingRef.current) return
+    wasLoadingRef.current = false
+    focusComposer()
+  }, [open, loading])
 
   const pendingStatuses = useMemo(
     () =>
@@ -512,6 +564,8 @@ export default function PromptHelperModal({
     setMessages((prev) => [...prev, userMessage])
     setDraft('')
     setComposerVisibleKeys(new Set())
+    // Keep typing focus after Send (button click would otherwise leave focus on Send).
+    focusComposer()
     // Hide Extra photo chips immediately (already shown in the sent bubble).
     // Keep reviewFiles in memory until the reply succeeds so a failed ask can retry.
     setReviewBubbleKeys(new Set())
@@ -550,6 +604,8 @@ export default function PromptHelperModal({
         durationSeconds,
         restoreStyle,
         pictureStyle,
+        tattooStyle,
+        paintingTechnique,
         photos: photosForRequest,
         photoLabels: photoLabelsForRequest,
         contextImageUrl: resolvedContextUrl,
@@ -817,6 +873,7 @@ export default function PromptHelperModal({
             </Button>
 
             <Input
+              ref={composerInputRef}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               placeholder={
@@ -824,7 +881,6 @@ export default function PromptHelperModal({
                   ? 'Optional note… or just Send with the photo'
                   : 'Describe the result you want…'
               }
-              disabled={loading}
               className="min-w-0 flex-1"
               inputClassName="!h-11 !min-h-11 !rounded-full !py-0"
               helpClassName="hidden"

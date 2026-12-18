@@ -100,9 +100,9 @@ const PRINT_EXPORT_POLL_MS = 3_000
 const WORKSPACE_PREVIEW_FRAME_CLASS =
   'group relative flex aspect-[4/5] w-full items-center justify-center overflow-hidden rounded-[26px] border bg-background-soft/70 shadow-[0_18px_60px_rgba(0,0,0,0.22)] sm:aspect-[5/6] lg:aspect-[4/5]'
 
-/** Left-panel source upload pills - compact type, allow 2-line labels. */
+/** Left-panel source upload pills - compact type, allow 2-line labels with padding. */
 const SOURCE_UPLOAD_BUTTON_CLASS =
-  'h-auto min-h-10 justify-start gap-1.5 px-2.5 py-1.5 text-left text-[11px] font-medium leading-tight'
+  'h-auto min-h-10 justify-start gap-2 px-2.5 py-2 text-left text-[11px] font-medium leading-snug'
 
 function revokePreviewUrls(urls = []) {
   urls.forEach((url) => {
