@@ -373,7 +373,7 @@ export default function ReviewForm({ onSubmitted }) {
                 {photoPreviews.map((item, index) => (
                   <div
                     key={`${item.file.name}-${index}`}
-                    className="relative h-40 w-full overflow-hidden rounded-xl border border-white/10"
+                    className="relative h-40 w-full overflow-hidden rounded-xl border border-white/10 lg:h-32"
                   >
                     <button
                       type="button"
@@ -470,7 +470,7 @@ export default function ReviewForm({ onSubmitted }) {
                     src={videoPreview}
                     muted
                     playsInline
-                    className="block h-auto max-h-40 w-auto max-w-full bg-black"
+                    className="block h-auto max-h-40 w-auto max-w-full bg-black lg:max-h-32"
                   />
                 </button>
                 <button

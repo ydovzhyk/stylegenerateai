@@ -110,7 +110,7 @@ export default function ReviewCardMedia({ review, onOpenPreview }) {
             <button
               key={`${review.id}-photo-${index}`}
               type="button"
-              className="relative h-40 shrink-0 overflow-hidden rounded-xl border border-white/10"
+              className="relative h-40 shrink-0 overflow-hidden rounded-xl border border-white/10 lg:h-32"
               style={{ width: photoWidth || undefined }}
               onClick={() =>
                 onOpenPreview({
@@ -133,7 +133,7 @@ export default function ReviewCardMedia({ review, onOpenPreview }) {
           {videoUrl ? (
             <button
               type="button"
-              className="relative h-40 w-fit max-w-full shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black"
+              className="relative h-40 w-fit max-w-full shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black lg:h-32"
               onClick={() =>
                 onOpenPreview({
                   src: videoUrl,
@@ -150,7 +150,7 @@ export default function ReviewCardMedia({ review, onOpenPreview }) {
                 playsInline
                 preload="metadata"
                 onLoadedMetadata={measure}
-                className="block h-40 w-auto max-w-full bg-black"
+                className="block h-40 w-auto max-w-full bg-black lg:h-32"
               />
               <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20">
                 <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/65 text-white">

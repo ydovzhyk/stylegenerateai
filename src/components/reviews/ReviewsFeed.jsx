@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSelector } from 'react-redux'
 import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react'
 import Photo from '@/components/shared/photo/Photo'
@@ -17,8 +17,13 @@ import {
   axiosGetPublishedReviews,
 } from '@/services/api/reviews'
 
-const REVIEWS_PER_PAGE = 2
+const REVIEWS_FETCH_LIMIT = 6
 const AUTO_SLIDE_MS = 15000
+const LAPTOP_MIN_WIDTH = 1024
+
+function reviewsPerPageForWidth(width) {
+  return width >= LAPTOP_MIN_WIDTH ? 2 : 1
+}
 
 function formatDate(value) {
   if (!value) return ''
@@ -44,51 +49,149 @@ export default function ReviewsFeed({ refreshKey = 0 }) {
   })
   const [startIndex, setStartIndex] = useState(0)
   const [textModalCount, setTextModalCount] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
+  const [nextOffset, setNextOffset] = useState(0)
+  const [reviewsPerPage, setReviewsPerPage] = useState(2)
+  const itemsRef = useRef([])
+  const hasMoreRef = useRef(false)
+  const nextOffsetRef = useRef(0)
+  const loadingMoreRef = useRef(false)
+  const startIndexRef = useRef(0)
+  const reviewsPerPageRef = useRef(2)
+
+  itemsRef.current = items
+  hasMoreRef.current = hasMore
+  nextOffsetRef.current = nextOffset
+  startIndexRef.current = startIndex
+  reviewsPerPageRef.current = reviewsPerPage
+
+  useLayoutEffect(() => {
+    const update = () => {
+      setReviewsPerPage(reviewsPerPageForWidth(window.innerWidth))
+    }
+    update()
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
+
+  const applyPage = useCallback((data, { append }) => {
+    const incoming = Array.isArray(data?.items) ? data.items : []
+    setItems((current) => {
+      const base = append ? current : []
+      const seen = new Set(base.map((item) => item.id))
+      const merged = [
+        ...base,
+        ...incoming.filter((item) => item?.id && !seen.has(item.id)),
+      ]
+      itemsRef.current = merged
+      return merged
+    })
+    const resolvedOffset = Number.isFinite(Number(data?.nextOffset))
+      ? Number(data.nextOffset)
+      : (append ? nextOffsetRef.current : 0) + incoming.length
+    nextOffsetRef.current = resolvedOffset
+    hasMoreRef.current = Boolean(data?.hasMore)
+    setNextOffset(resolvedOffset)
+    setHasMore(Boolean(data?.hasMore))
+    return incoming.length
+  }, [])
 
   const loadReviews = useCallback(async () => {
     try {
       setIsLoading(true)
       setLoadFailed(false)
-      const data = await axiosGetPublishedReviews({ limit: 24 })
-      setItems(Array.isArray(data?.items) ? data.items : [])
+      const data = await axiosGetPublishedReviews({
+        limit: REVIEWS_FETCH_LIMIT,
+        offset: 0,
+      })
+      applyPage(data, { append: false })
+      setStartIndex(0)
     } catch (err) {
       setItems([])
+      itemsRef.current = []
+      setHasMore(false)
+      hasMoreRef.current = false
+      setNextOffset(0)
+      nextOffsetRef.current = 0
       setLoadFailed(true)
       notifyError(err?.response?.data?.message || 'Could not load reviews.')
     } finally {
       setIsLoading(false)
     }
-  }, [])
+  }, [applyPage])
+
+  const loadMoreReviews = useCallback(async () => {
+    if (loadingMoreRef.current || !hasMoreRef.current) return 0
+    loadingMoreRef.current = true
+    try {
+      const data = await axiosGetPublishedReviews({
+        limit: REVIEWS_FETCH_LIMIT,
+        offset: nextOffsetRef.current,
+      })
+      return applyPage(data, { append: true })
+    } catch (err) {
+      notifyError(err?.response?.data?.message || 'Could not load more reviews.')
+      return 0
+    } finally {
+      loadingMoreRef.current = false
+    }
+  }, [applyPage])
 
   useEffect(() => {
     loadReviews()
   }, [loadReviews, refreshKey])
 
-  const maxStartIndex = Math.max(0, items.length - REVIEWS_PER_PAGE)
-  const canSlide = items.length > REVIEWS_PER_PAGE
-  const visibleItems = items.slice(startIndex, startIndex + REVIEWS_PER_PAGE)
+  const maxStartIndex = Math.max(0, items.length - reviewsPerPage)
+  const canSlide = items.length > reviewsPerPage || hasMore
+  const visibleItems = items.slice(startIndex, startIndex + reviewsPerPage)
   const autoSlidePaused =
     previewModal.open || textModalCount > 0 || Boolean(reviewToDelete)
 
   useEffect(() => {
-    setStartIndex(0)
-  }, [refreshKey])
-
-  useEffect(() => {
     setStartIndex((current) => Math.min(current, maxStartIndex))
   }, [maxStartIndex])
+
+  useEffect(() => {
+    if (!hasMore || isLoading) return
+    if (startIndex >= Math.max(0, items.length - reviewsPerPage - 2)) {
+      loadMoreReviews()
+    }
+  }, [hasMore, isLoading, items.length, loadMoreReviews, reviewsPerPage, startIndex])
 
   const handleTextModalOpenChange = useCallback((open) => {
     setTextModalCount((count) => Math.max(0, count + (open ? 1 : -1)))
   }, [])
 
   const showPreviousReviews = useCallback(() => {
-    setStartIndex((current) => (current <= 0 ? maxStartIndex : current - 1))
-  }, [maxStartIndex])
+    setStartIndex((current) => {
+      if (current > 0) return current - 1
+      if (hasMoreRef.current) return 0
+      return Math.max(0, itemsRef.current.length - reviewsPerPageRef.current)
+    })
+  }, [])
 
-  const showNextReviews = useCallback(() => {
-    setStartIndex((current) => (current >= maxStartIndex ? 0 : current + 1))
-  }, [maxStartIndex])
+  const showNextReviews = useCallback(async () => {
+    const current = startIndexRef.current
+    const maxStart = Math.max(0, itemsRef.current.length - reviewsPerPageRef.current)
+    if (current < maxStart) {
+      setStartIndex(current + 1)
+      return
+    }
+    if (hasMoreRef.current) {
+      const before = itemsRef.current.length
+      const added = await loadMoreReviews()
+      if (added > 0 || itemsRef.current.length > before) {
+        setStartIndex((value) =>
+          Math.min(
+            value + 1,
+            Math.max(0, itemsRef.current.length - reviewsPerPageRef.current),
+          ),
+        )
+      }
+      return
+    }
+    setStartIndex(0)
+  }, [loadMoreReviews])
 
   useEffect(() => {
     if (!canSlide || autoSlidePaused) return undefined
@@ -185,7 +288,7 @@ export default function ReviewsFeed({ refreshKey = 0 }) {
         </div>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         {visibleItems.map((review) => (
           <article
             key={review.id}
