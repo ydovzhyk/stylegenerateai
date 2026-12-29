@@ -52,12 +52,14 @@ export default function ReviewsFeed({ refreshKey = 0 }) {
   const [hasMore, setHasMore] = useState(false)
   const [nextOffset, setNextOffset] = useState(0)
   const [reviewsPerPage, setReviewsPerPage] = useState(2)
+  const [cardMinHeight, setCardMinHeight] = useState(0)
   const itemsRef = useRef([])
   const hasMoreRef = useRef(false)
   const nextOffsetRef = useRef(0)
   const loadingMoreRef = useRef(false)
   const startIndexRef = useRef(0)
   const reviewsPerPageRef = useRef(2)
+  const measureRef = useRef(null)
 
   itemsRef.current = items
   hasMoreRef.current = hasMore
@@ -68,6 +70,7 @@ export default function ReviewsFeed({ refreshKey = 0 }) {
   useLayoutEffect(() => {
     const update = () => {
       setReviewsPerPage(reviewsPerPageForWidth(window.innerWidth))
+      setCardMinHeight(0)
     }
     update()
     window.addEventListener('resize', update)
@@ -98,7 +101,7 @@ export default function ReviewsFeed({ refreshKey = 0 }) {
 
   const loadReviews = useCallback(async () => {
     try {
-      setIsLoading(true)
+      if (!itemsRef.current.length) setIsLoading(true)
       setLoadFailed(false)
       const data = await axiosGetPublishedReviews({
         limit: REVIEWS_FETCH_LIMIT,
@@ -193,6 +196,26 @@ export default function ReviewsFeed({ refreshKey = 0 }) {
     setStartIndex(0)
   }, [loadMoreReviews])
 
+  useLayoutEffect(() => {
+    const grid = measureRef.current
+    if (!grid) return undefined
+
+    const update = () => {
+      const articles = [...grid.querySelectorAll(':scope > article')]
+      if (!articles.length) return
+      const tallest = Math.max(...articles.map((article) => article.offsetHeight))
+      if (tallest > 0) {
+        setCardMinHeight((current) => (tallest === current ? current : tallest))
+      }
+    }
+
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(grid)
+    grid.querySelectorAll(':scope > article').forEach((article) => observer.observe(article))
+    return () => observer.disconnect()
+  }, [items, reviewsPerPage])
+
   useEffect(() => {
     if (!canSlide || autoSlidePaused) return undefined
 
@@ -241,7 +264,63 @@ export default function ReviewsFeed({ refreshKey = 0 }) {
     })
   }, [])
 
-  if (isLoading) {
+  const renderReviewCard = (review, { measure = false } = {}) => (
+    <article
+      key={measure ? `measure-${review.id}` : review.id}
+      className="gradient-border-card relative flex flex-col gap-4 p-5"
+      style={!measure && cardMinHeight ? { minHeight: cardMinHeight } : undefined}
+      inert={measure || undefined}
+    >
+      {isAdmin ? (
+        <button
+          type="button"
+          onClick={() => setReviewToDelete(review)}
+          className="absolute right-4 top-4 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-red-400/30 bg-red-500/15 text-red-100 backdrop-blur-md transition hover:border-red-300/60 hover:bg-red-500/25 sm:right-5 sm:top-5"
+          aria-label="Delete review"
+        >
+          <Trash2 size={16} />
+        </button>
+      ) : null}
+
+      <div className={`flex items-center gap-3 ${isAdmin ? 'pr-12' : ''}`}>
+        <div className="relative h-11 w-11 overflow-hidden rounded-full border border-white/12 bg-white/[0.04]">
+          {review.avatarUrl ? (
+            <Photo
+              src={review.avatarUrl}
+              alt=""
+              fill
+              className="object-cover"
+            />
+          ) : (
+            <span className="flex h-full w-full items-center justify-center text-sm text-white/60">
+              {String(review.displayName || '?').slice(0, 1)}
+            </span>
+          )}
+        </div>
+        <div className="min-w-0">
+          <Text as="p" variant="body" color="white" caseMode="sentence">
+            {review.displayName}
+          </Text>
+          <Text as="p" variant="caption" color="muted">
+            {formatDate(review.publishedAt || review.createdAt)}
+          </Text>
+        </div>
+      </div>
+
+      <PromptReadMore
+        prompt={review.text}
+        label=""
+        modalTitle={`${review.displayName || 'Review'} review`}
+        clampLines={4}
+        textClassName="text-sm leading-6 text-foreground-faint md:text-sm md:leading-6"
+        onOpenChange={measure ? undefined : handleTextModalOpenChange}
+      />
+
+      <ReviewCardMedia review={review} onOpenPreview={openPreview} />
+    </article>
+  )
+
+  if (isLoading && !items.length) {
     return (
       <div className="rounded-[28px] border border-white/10 bg-white/[0.03] p-5 text-sm text-foreground-muted">
         Loading reviews...
@@ -288,60 +367,17 @@ export default function ReviewsFeed({ refreshKey = 0 }) {
         </div>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {visibleItems.map((review) => (
-          <article
-            key={review.id}
-            className="gradient-border-card relative flex flex-col gap-4 p-5"
-          >
-            {isAdmin ? (
-              <button
-                type="button"
-                onClick={() => setReviewToDelete(review)}
-                className="absolute right-4 top-4 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-red-400/30 bg-red-500/15 text-red-100 backdrop-blur-md transition hover:border-red-300/60 hover:bg-red-500/25 sm:right-5 sm:top-5"
-                aria-label="Delete review"
-              >
-                <Trash2 size={16} />
-              </button>
-            ) : null}
-
-            <div className={`flex items-center gap-3 ${isAdmin ? 'pr-12' : ''}`}>
-              <div className="relative h-11 w-11 overflow-hidden rounded-full border border-white/12 bg-white/[0.04]">
-                {review.avatarUrl ? (
-                  <Photo
-                    src={review.avatarUrl}
-                    alt=""
-                    fill
-                    className="object-cover"
-                  />
-                ) : (
-                  <span className="flex h-full w-full items-center justify-center text-sm text-white/60">
-                    {String(review.displayName || '?').slice(0, 1)}
-                  </span>
-                )}
-              </div>
-              <div className="min-w-0">
-                <Text as="p" variant="body" color="white" caseMode="sentence">
-                  {review.displayName}
-                </Text>
-                <Text as="p" variant="caption" color="muted">
-                  {formatDate(review.publishedAt || review.createdAt)}
-                </Text>
-              </div>
-            </div>
-
-            <PromptReadMore
-              prompt={review.text}
-              label=""
-              modalTitle={`${review.displayName || 'Review'} review`}
-              clampLines={4}
-              textClassName="text-sm leading-6 text-foreground-faint md:text-sm md:leading-6"
-              onOpenChange={handleTextModalOpenChange}
-            />
-
-            <ReviewCardMedia review={review} onOpenPreview={openPreview} />
-          </article>
-        ))}
+      <div className="relative">
+        <div
+          ref={measureRef}
+          aria-hidden="true"
+          className="pointer-events-none invisible absolute inset-x-0 top-0 grid gap-4 lg:grid-cols-2"
+        >
+          {items.map((review) => renderReviewCard(review, { measure: true }))}
+        </div>
+        <div className="relative grid gap-4 lg:grid-cols-2">
+          {visibleItems.map((review) => renderReviewCard(review))}
+        </div>
       </div>
 
       <ConfirmModal
