@@ -21,6 +21,10 @@ export const MODE_PREVIEW_LABELS = {
     after: 'Free Prompt',
     beforeFromPrompt: 'From prompt',
   },
+  id_style_photo: {
+    before: 'Your photo',
+    after: 'ID-Style Photo',
+  },
   identity_transfer: {
     before: 'Reference photo',
     after: 'Identity Transfer',

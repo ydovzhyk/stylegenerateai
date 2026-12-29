@@ -12,19 +12,30 @@ export default function PromptReadMore({
   clampLines = 3,
   className = '',
   textClassName = '',
+  onOpenChange,
 }) {
   const text = String(prompt || '').trim()
   const labelText = String(label || '').trim()
   const textRef = useRef(null)
   const [isClamped, setIsClamped] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
+  const modalOpenRef = useRef(false)
+
+  const setModalVisibility = (open) => {
+    modalOpenRef.current = open
+    setModalOpen(open)
+    onOpenChange?.(open)
+  }
+
+  useEffect(() => {
+    return () => {
+      if (modalOpenRef.current) onOpenChange?.(false)
+    }
+  }, [onOpenChange])
 
   useEffect(() => {
     const el = textRef.current
-    if (!el || !text) {
-      setIsClamped(false)
-      return undefined
-    }
+    if (!el || !text) return undefined
 
     const measure = () => {
       setIsClamped(el.scrollHeight > el.clientHeight + 1)
@@ -68,7 +79,7 @@ export default function PromptReadMore({
       {isClamped ? (
         <button
           type="button"
-          onClick={() => setModalOpen(true)}
+          onClick={() => setModalVisibility(true)}
           className="mt-1.5 text-left text-sm font-medium text-primary-soft transition hover:text-primary"
         >
           Read more
@@ -79,7 +90,7 @@ export default function PromptReadMore({
         open={modalOpen}
         title={modalTitle}
         prompt={text}
-        onClose={() => setModalOpen(false)}
+        onClose={() => setModalVisibility(false)}
       />
     </div>
   )

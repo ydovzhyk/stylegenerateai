@@ -9,7 +9,7 @@ import {
 
 import {
   DEFAULT_PHOTO_QUALITY,
-  PHOTO_QUALITIES,
+  EXPORT_PHOTO_QUALITIES,
 } from '@/constants/photo-quality'
 
 import {
@@ -323,7 +323,7 @@ export default function useGenerationPlanAccess({
 
     photoQuality,
     setPhotoQuality,
-    photoQualities: Object.values(PHOTO_QUALITIES),
+    photoQualities: EXPORT_PHOTO_QUALITIES,
 
     generatedImageFormat,
     setGeneratedImageFormat,

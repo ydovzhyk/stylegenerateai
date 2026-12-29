@@ -32,18 +32,6 @@ export default function SiteFooter() {
           >
             Privacy
           </Link>
-          <Link
-            href="/pricing"
-            className="text-white/65 transition hover:text-white"
-          >
-            Pricing
-          </Link>
-          <a
-            href="mailto:stylegenerateai@gmail.com"
-            className="text-white/65 transition hover:text-white"
-          >
-            Contact
-          </a>
         </nav>
       </div>
     </footer>

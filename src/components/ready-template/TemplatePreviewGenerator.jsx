@@ -9,6 +9,7 @@ import ImagePreviewModal from '@/components/shared/image-preview-modal/ImagePrev
 import PromptHelperModal from '@/components/shared/prompt-helper/PromptHelperModal'
 import PromptHelperTriggerButton from '@/components/shared/prompt-helper/PromptHelperTriggerButton'
 import { dataUrlToFile } from '@/utils/files/dataUrlToFile'
+import { previewSrcToFile } from '@/utils/files/previewSrcToFile'
 import {
   PHOTO_CHECK_FAILED_MESSAGE,
   PHOTO_FLAGGED_MESSAGE,
@@ -22,7 +23,7 @@ import {
   DEFAULT_OUTPUT_FORMAT,
 } from '@/constants/output-formats'
 import {
-  PHOTO_QUALITIES,
+  EXPORT_PHOTO_QUALITIES,
   getPhotoQuality,
   DEFAULT_PHOTO_QUALITY,
 } from '@/constants/photo-quality'
@@ -63,10 +64,8 @@ function makePreviewSourceKey({ race, gender, view, tone, sourceUploadFile }) {
   return `${prototypeGender}_${view}_${prototypeKeyTone}`
 }
 
-async function srcToFile(src, filename = 'prototype-reference.png') {
-  const response = await fetch(src)
-  const blob = await response.blob()
-  return new File([blob], filename, { type: blob.type || 'image/png' })
+async function srcToFile(src, filename = 'prototype-reference.png', jobId = '') {
+  return previewSrcToFile(src, { filename, jobId })
 }
 
 export default function TemplatePreviewGenerator({
@@ -87,8 +86,10 @@ export default function TemplatePreviewGenerator({
   const [photoQuality, setPhotoQuality] = useState(DEFAULT_PHOTO_QUALITY)
   const [generatedPreview, setGeneratedPreview] = useState('')
   const [generatedFile, setGeneratedFile] = useState(null)
+  const [generatedJobId, setGeneratedJobId] = useState('')
   const [isGenerating, setIsGenerating] = useState(false)
   const [generationError, setGenerationError] = useState('')
+  const [isApplying, setIsApplying] = useState(false)
   const [isGeneratedPreviewOpen, setIsGeneratedPreviewOpen] = useState(false)
   const [imageChecks, setImageChecks] = useState({})
   const [promptHelperOpen, setPromptHelperOpen] = useState(false)
@@ -184,6 +185,8 @@ export default function TemplatePreviewGenerator({
     setPhotoQuality(DEFAULT_PHOTO_QUALITY)
     setGeneratedPreview('')
     setGeneratedFile(null)
+    setGeneratedJobId('')
+    setIsApplying(false)
     setIsGenerating(false)
     setGenerationError('')
     setIsGeneratedPreviewOpen(false)
@@ -250,10 +253,19 @@ export default function TemplatePreviewGenerator({
           setGeneratedPreview(result.previewUrl)
         }
 
+        setGeneratedJobId(String(result?.jobId || '').trim())
+
         if (result?.file) {
           setGeneratedFile(result.file)
         } else if (result?.previewUrl?.startsWith('data:')) {
           setGeneratedFile(dataUrlToFile(result.previewUrl))
+        } else if (result?.previewUrl || result?.jobId) {
+          const file = await srcToFile(
+            result.previewUrl,
+            'generated-preview.png',
+            result.jobId,
+          )
+          setGeneratedFile(file)
         } else {
           setGeneratedFile(null)
         }
@@ -261,6 +273,7 @@ export default function TemplatePreviewGenerator({
         const fallbackUrl = sourceUploadPreview || prototypeSrc
 
         setGeneratedPreview(fallbackUrl)
+        setGeneratedJobId('')
 
         if (sourceUploadFile) {
           setGeneratedFile(sourceUploadFile)
@@ -286,24 +299,33 @@ export default function TemplatePreviewGenerator({
   const handleApply = async () => {
     if (!generatedPreview && !generatedFile) return
 
-    if (generatedFile) {
+    try {
+      setIsApplying(true)
+      setGenerationError('')
+
+      const file =
+        generatedFile ||
+        (await srcToFile(
+          generatedPreview,
+          'generated-preview.png',
+          generatedJobId,
+        ))
+
       onApply?.({
-        previewFile: generatedFile,
+        previewFile: file,
         previewUrl: generatedPreview,
         previewSourceKey,
         basePrompt: generationPrompt.trim(),
       })
-      return
+    } catch (error) {
+      setGenerationError(
+        error?.response?.data?.message ||
+          error?.message ||
+          'Failed to apply generated preview',
+      )
+    } finally {
+      setIsApplying(false)
     }
-
-    const file = await srcToFile(generatedPreview, 'generated-preview.png')
-
-    onApply?.({
-      previewFile: file,
-      previewUrl: generatedPreview,
-      previewSourceKey,
-      basePrompt: generationPrompt.trim(),
-    })
   }
 
   return (
@@ -660,11 +682,11 @@ export default function TemplatePreviewGenerator({
                 caseMode="sentence"
                 className="text-foreground-soft mb-2"
               >
-                Photo quality
+                Export size
               </Text>
 
               <div className="flex flex-col gap-3">
-                {Object.values(PHOTO_QUALITIES).map((quality) => (
+                {EXPORT_PHOTO_QUALITIES.map((quality) => (
                   <label
                     key={quality.id}
                     className="flex cursor-pointer items-center gap-3 rounded-2xl border border-white/10 bg-background-soft/70 px-4 py-3"
@@ -689,14 +711,14 @@ export default function TemplatePreviewGenerator({
                         {quality.label}
                       </Text>
 
-                      {/* <Text
+                      <Text
                         as="span"
                         variant="caption"
                         color="muted"
                         caseMode="sentence"
                       >
                         {quality.description}
-                      </Text> */}
+                      </Text>
                     </div>
                   </label>
                 ))}
@@ -788,7 +810,10 @@ export default function TemplatePreviewGenerator({
                 type="button"
                 variant="secondary"
                 onClick={handleApply}
-                disabled={!generatedPreview || disabled || isGenerating}
+                disabled={
+                  !generatedPreview || disabled || isGenerating || isApplying
+                }
+                loading={isApplying}
                 fullWidth
                 className="w-auto"
               >

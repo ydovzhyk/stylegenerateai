@@ -16,6 +16,8 @@ import PhotoLabMaskToolbar, {
   DEFAULT_MASK_ZOOM_STATE,
 } from '@/components/photo-lab/PhotoLabMaskToolbar'
 import PictureStyleToolbar from '@/components/photo-lab/PictureStyleToolbar'
+import ExportSizeSelect from '@/components/shared/ai-image-workspace/ExportSizeSelect'
+import { PHOTO_LAB_MODES } from '@/components/photo-lab/photo-lab-modes'
 import {
   createPhotoLabTemplate,
   generatePhotoLabAdminPreview,
@@ -29,7 +31,7 @@ import {
 import { PROTOTYPE_MAP } from '@/constants/prototype-source-map'
 import {
   DEFAULT_PHOTO_QUALITY,
-  PHOTO_QUALITIES,
+  EXPORT_PHOTO_QUALITIES,
   getPhotoQuality,
 } from '@/constants/photo-quality'
 import {
@@ -70,6 +72,7 @@ import {
   Palette,
   PenLine,
   Sparkles,
+  Stamp,
   UserRound,
   WandSparkles,
 } from 'lucide-react'
@@ -115,6 +118,12 @@ const PHOTO_LAB_TEST_MODES = [
     title: 'Free Prompt',
     label: 'Find yourself',
     icon: PenLine,
+  },
+  {
+    id: 'id_style_photo',
+    title: 'ID-Style Photo',
+    label: 'Passport / visa / ID look',
+    icon: Stamp,
   },
   {
     id: 'identity_transfer',
@@ -243,10 +252,15 @@ export default function PhotoLabPreviewTester() {
   const [promptHelperOpen, setPromptHelperOpen] = useState(false)
 
   const selectedMode = useMemo(() => {
-    return (
+    const testMode =
       PHOTO_LAB_TEST_MODES.find((mode) => mode.id === selectedModeId) ||
       PHOTO_LAB_TEST_MODES[0]
-    )
+    const publicMode = PHOTO_LAB_MODES.find((mode) => mode.id === testMode.id)
+
+    return {
+      ...testMode,
+      promptPlaceholder: publicMode?.promptPlaceholder || '',
+    }
   }, [selectedModeId])
 
   const isEnhanceQualityMode = selectedModeId === ENHANCE_QUALITY_MODE
@@ -758,6 +772,13 @@ export default function PhotoLabPreviewTester() {
       return
     }
 
+    if (selectedMode.id === 'id_style_photo' && !normalizedAdditionalPrompt) {
+      setError(
+        'Name the country and the document or service in the user prompt',
+      )
+      return
+    }
+
     if (
       isIdentityTransferMode &&
       mainSourceFile &&
@@ -839,13 +860,15 @@ export default function PhotoLabPreviewTester() {
     }
 
     if (
-      (isSmartEditMode || isFreePromptMode) &&
+      (isSmartEditMode || isFreePromptMode || selectedMode.id === 'id_style_photo') &&
       !String(additionalPrompt || '').trim()
     ) {
       setError(
         isFreePromptMode
           ? 'Free Prompt template requires a user prompt'
-          : 'Smart Edit template requires a user prompt',
+          : selectedMode.id === 'id_style_photo'
+            ? 'ID-Style Photo template requires the country and document in the user prompt'
+            : 'Smart Edit template requires a user prompt',
       )
       return
     }
@@ -871,7 +894,11 @@ export default function PhotoLabPreviewTester() {
             : gender,
       )
       formData.append('generatedImageUrl', resultPreview)
-      if (isSmartEditMode || isFreePromptMode) {
+      if (
+        isSmartEditMode ||
+        isFreePromptMode ||
+        selectedMode.id === 'id_style_photo'
+      ) {
         formData.append('prompt', String(additionalPrompt || '').trim())
       }
 
@@ -1053,76 +1080,12 @@ export default function PhotoLabPreviewTester() {
           ) : null}
 
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-            <Text
-              as="p"
-              variant="caption"
-              color="faint"
-              caseMode="sentence"
-              className="mb-3 uppercase tracking-[0.18em]"
-            >
-              Export size
-            </Text>
-
-            <div className="flex flex-col gap-3">
-              {Object.values(PHOTO_QUALITIES).map((quality) => {
-                const active = photoQuality === quality.id
-
-                return (
-                  <label
-                    key={quality.id}
-                    className={`cursor-pointer rounded-2xl border px-4 py-3 transition ${
-                      active
-                        ? 'border-primary/35 bg-primary/10'
-                        : 'border-white/10 bg-background-soft/70'
-                    }`}
-                  >
-                    <span className="flex items-start gap-3">
-                      <input
-                        type="radio"
-                        name="photo-quality"
-                        value={quality.id}
-                        checked={active}
-                        onChange={() => setPhotoQuality(quality.id)}
-                        disabled={isGenerating || isSavingTemplate}
-                        className="mt-1 h-4 w-4 accent-[var(--primary)]"
-                      />
-
-                      <span>
-                        <Text
-                          as="span"
-                          variant="body-sm"
-                          color="soft"
-                          caseMode="sentence"
-                        >
-                          {quality.label}
-                        </Text>
-
-                        <Text
-                          as="span"
-                          variant="caption"
-                          color="muted"
-                          caseMode="sentence"
-                          className="mt-1 block"
-                        >
-                          {quality.description}
-                        </Text>
-                      </span>
-                    </span>
-                  </label>
-                )
-              })}
-            </div>
-
-            <Text
-              as="p"
-              variant="caption"
-              color="muted"
-              caseMode="sentence"
-              className="mt-3"
-            >
-              Active: {selectedPhotoQuality.label} -{' '}
-              {selectedPhotoQuality.description}
-            </Text>
+            <ExportSizeSelect
+              photoQuality={photoQuality}
+              setPhotoQuality={setPhotoQuality}
+              photoQualities={EXPORT_PHOTO_QUALITIES}
+              disabled={isGenerating || isSavingTemplate}
+            />
           </div>
         </div>
 
@@ -1881,14 +1844,16 @@ export default function PhotoLabPreviewTester() {
               inputClassName={USER_PROMPT_TEXTAREA_INPUT_CLASSNAME}
               placeholder={
                 selectedMode?.promptPlaceholder ||
-                'Example: Describe only what you want to change.'
+                'Example: Japan visa photo. Or: Ukraine passport photo, dark navy jacket.'
               }
               hint={
                 isRemoveObjectsMode
                   ? 'Paint a mask, enter a prompt, or both. Required if no mask is painted.'
                   : isSmartEditMode || isFreePromptMode
                     ? ''
-                    : isIdentityTransferMode
+                    : selectedMode.id === 'id_style_photo'
+                      ? 'Required. Name the country and the document or service. Help with prompt can find that photo’s official requirements.'
+                      : isIdentityTransferMode
                       ? 'Optional. Default hairstyle is from Reference; write “Keep my hairstyle” to use the face photo. Other edits can be added in the same prompt.'
                       : 'Optional. This will be combined with the server-side Photo Lab prompt.'
               }
@@ -1906,7 +1871,13 @@ export default function PhotoLabPreviewTester() {
                 id="photo-lab-template-title"
                 label="Template title"
                 placeholder={
-                  isRestoreColorizeMode ? 'Kyiv' : 'Professional LinkedIn portrait'
+                  isRestoreColorizeMode
+                    ? 'Kyiv'
+                    : selectedMode.id === 'id_style_photo'
+                      ? 'Japan visa portrait'
+                      : selectedMode.id === 'professional_portrait'
+                        ? 'Professional LinkedIn portrait'
+                        : selectedMode.title
                 }
                 caseMode="sentence"
                 value={templateTitle}
@@ -2020,6 +1991,8 @@ export default function PhotoLabPreviewTester() {
                     (!referenceSourceFiles.length ||
                       !String(additionalPrompt || '').trim())) ||
                   (isFreePromptMode &&
+                    !String(additionalPrompt || '').trim()) ||
+                  (selectedMode.id === 'id_style_photo' &&
                     !String(additionalPrompt || '').trim()) ||
                   (isIdentityTransferMode &&
                     mainSourceFile &&

@@ -100,9 +100,9 @@ export default function ContactForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="gradient-border-card flex h-full flex-col p-5 sm:p-6"
+      className="gradient-border-card flex h-full flex-col gap-5 p-5 sm:p-6"
     >
-      <div className="flex flex-col gap-1">
+      <div className="flex min-h-0 flex-1 flex-col gap-1">
         <Input
           id="contact-name"
           label="Your name"
@@ -134,7 +134,9 @@ export default function ContactForm() {
           placeholder="What do you like, what should we add, or what can we improve?"
           as="textarea"
           rows={2}
-          inputClassName="min-h-[80px]"
+          className="flex min-h-0 flex-col lg:flex-1"
+          frameClassName="flex min-h-0 flex-col lg:flex-1"
+          inputClassName="min-h-[80px] lg:min-h-0 lg:flex-1 lg:resize-none"
           value={form.message}
           maxLength={800}
           required

@@ -1,6 +1,8 @@
 import { Nunito_Sans } from 'next/font/google'
+import { headers } from 'next/headers'
 import './globals.css'
 import { LanguageProvider } from '@/providers/languageContext'
+import { isLocalHostHeader } from '@/utils/local-host'
 import ClientLayout from './client-layout'
 import StoreProvider from '@/providers/StoreProvider'
 import AuthProvider from '@/providers/AuthProvider'
@@ -41,7 +43,12 @@ export const viewport = {
   themeColor: '#000000',
 }
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  const headerStore = await headers()
+  const onTheWallEnabled = isLocalHostHeader(
+    headerStore.get('x-forwarded-host') || headerStore.get('host'),
+  )
+
   return (
     <html lang="en" data-scroll-behavior="smooth">
       <body className={`${nunitoSans.variable} min-h-screen`}>
@@ -59,7 +66,9 @@ export default function RootLayout({ children }) {
               newestOnTop
               theme="dark"
             />
-            <ClientLayout>{children}</ClientLayout>
+            <ClientLayout onTheWallEnabled={onTheWallEnabled}>
+              {children}
+            </ClientLayout>
             <div id="modal-root" />
           </LanguageProvider>
         </StoreProvider>

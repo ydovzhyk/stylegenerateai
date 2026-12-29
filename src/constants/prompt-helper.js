@@ -42,6 +42,13 @@ const PROMPT_HELPER_MODE_COPY = {
     userPromptHint:
       'Write freely, like chatting with AI. Photos are optional: none, Main photo, or Main + Other photos.',
   },
+  'photo_lab:id_style_photo': {
+    intro:
+      'Name the country and the document or service. The helper finds that photo’s official size, head height, crop, and background and writes a ready prompt. You can also type those requirements yourself.',
+    example: 'Example: Japan visa photo. Or: Ukraine passport photo, dark navy jacket.',
+    userPromptHint:
+      'Required. Name the country and the document or service. Help with prompt can find that photo’s official requirements. AI-generated photos may not be accepted for official identity documents, passports, visa applications, or immigration purposes.',
+  },
   'photo_lab:identity_transfer': {
     example:
       'Example: Keep my hairstyle from FACE PHOTO. Or: Keep my hairstyle and add red lipstick.',
@@ -117,11 +124,11 @@ const PROMPT_HELPER_MODE_COPY = {
   },
   'imagine:wallpaper': {
     intro:
-      'With a reference photo, write only the change - or press Generate with an empty prompt to keep the photo. Without a photo, leave empty for a surprise, or ask the helper to draft a full photographic scene. Screen size stays in the UI (Computer / Phone / typed size).',
+      'With a reference photo, write only the change - or press Generate with an empty prompt to keep the photo. Without a photo, leave empty for a surprise, or ask the helper to draft a full photographic scene. Leave size 0 and name the device, or pick Computer / Phone.',
     example:
       'Example: Replace the BMW with the latest Audi A5 and keep the dark color. Or without a photo: New York at dusk from a wet rooftop, cooler shadows, natural haze.',
     userPromptHint:
-      'Optional. With a photo: write only the change, or leave empty to keep it. Without a photo: leave empty for a surprise, or describe the full scene. Do not put pixel sizes in the prompt.',
+      'Optional. With a photo: write only the change, or leave empty to keep it. Without a photo: leave empty for a surprise, or describe the full scene. Name the device in the prompt if you want that screen. Do not put pixel sizes in the prompt.',
   },
   'imagine:tattoo': {
     intro:
@@ -202,7 +209,7 @@ const PROMPT_HELPER_MODE_COPY = {
     example:
       'Example: Upload the scene photo and press Send - no text needed. Or add a short note (e.g. no captions).',
     userPromptHint:
-      'Upload the scene photo in the helper and Send; Use prompt fills Generation prompt.',
+      'Upload the scene photo in the helper and Send; Use prompt fills Generation prompt. The helper prioritizes exact pose geometry from the photo.',
   },
 }
 

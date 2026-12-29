@@ -2,29 +2,35 @@ export const PHOTO_QUALITIES = {
   draft: {
     id: 'draft',
     label: 'Draft',
-    description: 'Quick draft generation size.',
+    description: 'Internal billing tier (not shown in Export size).',
   },
 
   standard: {
     id: 'standard',
     label: 'Standard',
-    description: 'Phone-ready size for everyday viewing and sharing.',
+    description: 'Phone-ready generation size for everyday use and sharing.',
   },
 
   premium: {
     id: 'premium',
     label: 'Premium',
-    description: 'Computer / monitor resolution for wallpapers and detail.',
+    description: 'Higher native resolution for wallpapers and small prints.',
   },
 
   print: {
     id: 'print',
     label: 'Print',
     description:
-      'Largest native file for posters and archive (provider max tier).',
+      'Maximum native resolution (up to ~3840 on the long edge) for posters and archive use.',
     requiresPrintJob: false,
   },
 }
+
+export const EXPORT_PHOTO_QUALITY_IDS = ['standard', 'premium', 'print']
+
+export const EXPORT_PHOTO_QUALITIES = EXPORT_PHOTO_QUALITY_IDS.map(
+  (id) => PHOTO_QUALITIES[id],
+)
 
 export const DEFAULT_PHOTO_QUALITY = 'standard'
 

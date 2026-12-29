@@ -85,6 +85,10 @@ export default function Button({
   const resolvedShape = shapeClasses[shape] ? shape : 'pill'
   const resolvedSize = sizeClasses[size] ? size : 'md'
   const hasSideVisual = Boolean(leftIcon || rightIcon || leftImage || rightImage)
+  const packStart =
+    !iconOnly &&
+    (String(className || '').includes('justify-start') ||
+      (hasSideVisual && !fullWidth))
 
   const textToTranslate =
     translate && isPrimitiveText(children) ? String(children) : ''
@@ -106,12 +110,10 @@ export default function Button({
       aria-pressed={active ? true : undefined}
       className={clsx(
         baseClasses,
-        // Full-width / icon+label pills pack from the start (no hollow center gap).
-        // Plain compact buttons stay centered. Also force text-left - native
-        // <button> defaults to text-align:center, which shoved wrapped labels.
-        (fullWidth || hasSideVisual) && !iconOnly
-          ? 'justify-start text-left'
-          : 'justify-center',
+        // Full-width action buttons stay centered, including icon labels.
+        // Setting pills pass justify-start so wrapped labels stay left.
+        // Compact icon buttons keep the label next to the icon.
+        packStart ? 'justify-start text-left' : 'justify-center',
         shapeClasses[resolvedShape],
         active && activeVariantClasses[resolvedVariant]
           ? activeVariantClasses[resolvedVariant]
@@ -127,7 +129,11 @@ export default function Button({
       {loading ? (
         <>
           <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-          {!iconOnly ? <span className="text-left">{resolvedLoadingText}</span> : null}
+          {!iconOnly ? (
+            <span className={packStart ? 'text-left' : 'text-center'}>
+              {resolvedLoadingText}
+            </span>
+          ) : null}
         </>
       ) : (
         <>
@@ -137,7 +143,8 @@ export default function Button({
               className={clsx(
                 // Keep label packed next to the icon - flex-1 left a hollow gap
                 // in full-width setting pills when text wrapped.
-                'min-w-0 text-left leading-snug',
+                'min-w-0 leading-snug',
+                packStart ? 'text-left' : 'text-center',
                 hasSideVisual && !iconOnly && 'break-words',
               )}
             >

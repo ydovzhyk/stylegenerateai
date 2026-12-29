@@ -32,6 +32,11 @@ import {
   PHOTO_STYLES_MODE,
   getPictureStyleMeta,
 } from '@/constants/picture-styles'
+import {
+  ID_STYLE_DISCLAIMER,
+  ID_STYLE_PHOTO_MODE,
+  ID_STYLE_PROMPT_INSTRUCTION,
+} from '@/constants/id-style-documents'
 import { resolveGallerySourceType } from '@/constants/gallery-sections'
 import {
   USER_PROMPT_EDITOR_CLASSNAME,
@@ -68,6 +73,7 @@ import { generatePhotoLabClientImage } from '@/store/photo-lab/photo-lab-operati
 import { setPhotoLabError, setPhotoLabMessage } from '@/store/photo-lab/photo-lab-slice'
 import { getVisitorId } from '@/store/visitor/visitor-selectors'
 import { dataUrlToFile } from '@/utils/files/dataUrlToFile'
+import { previewSrcToFile } from '@/utils/files/previewSrcToFile'
 import {
   PHOTO_CHECK_FAILED_MESSAGE,
   PHOTO_CHECK_PENDING_MESSAGE,
@@ -195,6 +201,7 @@ export default function AiImageWorkspace({
   const isIdentityTransferMode =
     isPhotoLab && activeModeId === IDENTITY_TRANSFER_MODE
   const isPhotoStylesMode = isPhotoLab && activeModeId === PHOTO_STYLES_MODE
+  const isIdStylePhotoMode = isPhotoLab && activeModeId === ID_STYLE_PHOTO_MODE
   const isMultiReferenceMode = isSmartEditMode || isFreePromptMode
   const maxReferenceImages = isFreePromptMode
     ? FREE_PROMPT_MAX_REFERENCE_IMAGES
@@ -454,8 +461,13 @@ export default function AiImageWorkspace({
       ).catch(() => null)
     }
 
+    const nextJobId = String(result?.jobId || '').trim()
+    const previewFileName = isPhotoLab
+      ? 'photo-lab-result.webp'
+      : 'your-look-result.webp'
+
     setGeneratedPreview(previewUrl)
-    setGenerationJobId(String(result?.jobId || '').trim())
+    setGenerationJobId(nextJobId)
     setImageTitle(
       template?.title
         ? `${template.title} result`
@@ -475,15 +487,26 @@ export default function AiImageWorkspace({
     }
 
     if (previewUrl.startsWith('data:')) {
-      setGeneratedFile(
-        dataUrlToFile(
-          previewUrl,
-          isPhotoLab ? 'photo-lab-result.webp' : 'your-look-result.webp',
-        ),
-      )
-    } else {
-      setGeneratedFile(null)
+      setGeneratedFile(dataUrlToFile(previewUrl, previewFileName))
+      return
     }
+
+    // Signed Firebase URLs cannot be fetched in the browser (CORS).
+    // Hydrate a File via our API so gallery save still works.
+    setGeneratedFile(null)
+    if (!nextJobId) return
+
+    void previewSrcToFile(previewUrl, {
+      filename: previewFileName,
+      jobId: nextJobId,
+      visitorId: isLogin ? '' : visitorId,
+    })
+      .then((file) => {
+        setGeneratedFile(file)
+      })
+      .catch(() => {
+        setGeneratedFile(null)
+      })
   }
 
   const scrollToResult = () => {
@@ -923,17 +946,6 @@ export default function AiImageWorkspace({
     runGeneration()
   }
 
-  const buildPreviewFile = (normalizedTitle) => {
-    if (generatedFile) {
-      return generatedFile
-    }
-
-    return dataUrlToFile(
-      generatedPreview,
-      `${normalizedTitle}-preview.webp`,
-    )
-  }
-
   const buildGeneratedImageFormData = (shouldSaveToGallery) => {
     const fallbackTitle = template?.title
       ? `${template.title} result`
@@ -942,6 +954,12 @@ export default function AiImageWorkspace({
         : 'My generated look'
 
     const normalizedTitle = String(imageTitle || '').trim() || fallbackTitle
+
+    if (!generatedFile) {
+      throw new Error(
+        'Generated image file is not ready yet. Please wait a moment and try again.',
+      )
+    }
 
     const formData = new FormData()
 
@@ -962,13 +980,10 @@ export default function AiImageWorkspace({
     formData.append('saveToGallery', shouldSaveToGallery ? 'true' : 'false')
 
     if (shouldSaveToGallery) {
-      formData.append('previewImage', buildPreviewFile(normalizedTitle))
+      formData.append('previewImage', generatedFile)
     }
 
-    const file =
-      generatedFile || dataUrlToFile(generatedPreview, `${normalizedTitle}.png`)
-
-    formData.append('image', file)
+    formData.append('image', generatedFile)
 
     return {
       formData,
@@ -1271,6 +1286,8 @@ export default function AiImageWorkspace({
           ? 'Upload the Main photo, add Other photos (up to 5), write the user prompt, then generate.'
           : isFreePromptMode
             ? 'Describe what you want. Generate from the prompt alone, or attach a photo / extra photos - your call.'
+          : isIdStylePhotoMode
+            ? 'Upload a clear face photo. Name the country and the document or service, then generate.'
           : isIdentityTransferMode
           ? 'Upload a Reference photo, then a Photo with your face - keep the shot, transfer your identity.'
           : workspaceDescription
@@ -1293,6 +1310,7 @@ export default function AiImageWorkspace({
     (isRemoveObjectsMode && !canRunRemoveObjects) ||
     (isSmartEditMode && !canRunSmartEdit) ||
     (isFreePromptMode && !canRunFreePrompt) ||
+    (isIdStylePhotoMode && !trimmedExtraPrompt) ||
     (isIdentityTransferMode && !canRunIdentityTransfer)
 
   const formatMissingRequirements = (items = []) => {
@@ -1319,6 +1337,15 @@ export default function AiImageWorkspace({
     if (isFreePromptMode) {
       return formatMissingRequirements([
         !trimmedExtraPrompt ? 'the user prompt' : '',
+      ])
+    }
+
+    if (isIdStylePhotoMode) {
+      return formatMissingRequirements([
+        !clientFile ? 'your photo' : '',
+        !trimmedExtraPrompt
+          ? 'the country and document or service in the user prompt'
+          : '',
       ])
     }
 
@@ -2214,6 +2241,21 @@ export default function AiImageWorkspace({
         <Text className="mt-3 max-w-2xl" color="muted" caseMode="sentence">
           {resolvedWorkspaceDescription}
         </Text>
+
+        {isIdStylePhotoMode ? (
+          <>
+            <Text className="mt-2 max-w-3xl" color="muted" caseMode="none">
+              {ID_STYLE_PROMPT_INSTRUCTION}
+            </Text>
+            <Text
+              className="mt-2 max-w-3xl"
+              color="white"
+              caseMode="none"
+            >
+              {ID_STYLE_DISCLAIMER}
+            </Text>
+          </>
+        ) : null}
       </div>
 
       <div className="mb-5 grid items-stretch gap-5 md:grid-cols-2 lg:grid-cols-3">

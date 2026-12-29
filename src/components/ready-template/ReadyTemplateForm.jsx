@@ -19,7 +19,7 @@ import {
 } from '@/store/ready-template/ready-template-selectors'
 import { clearResolvePromptMetadata } from '@/store/ready-template/ready-template-slice'
 
-import { dataUrlToFile } from '@/utils/files/dataUrlToFile'
+import { previewSrcToFile } from '@/utils/files/previewSrcToFile'
 import {
   PHOTO_CHECK_FAILED_MESSAGE,
   PHOTO_CHECK_PENDING_MESSAGE,
@@ -452,11 +452,15 @@ export default function ReadyTemplateForm() {
       throw new Error(data?.message || 'Failed to generate preview')
     }
 
+    const file = await previewSrcToFile(data.previewUrl, {
+      filename: 'generated-preview.png',
+      jobId: data.jobId,
+    })
+
     return {
       previewUrl: data.previewUrl,
-      file: data.previewUrl.startsWith('data:')
-        ? dataUrlToFile(data.previewUrl, 'generated-preview.png')
-        : null,
+      jobId: data.jobId || '',
+      file,
     }
   }
 

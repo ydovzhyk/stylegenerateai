@@ -7,6 +7,7 @@ import PhotoLabShowcasePreview from '@/components/photo-lab/PhotoLabShowcasePrev
 import ImagineShowcasePreview from '@/components/imagine/ImagineShowcasePreview'
 import AnimateShowcasePreview from '@/components/animate/AnimateShowcasePreview'
 import ContactSection from '@/components/contact/ContactSection'
+import ReviewsSection from '@/components/reviews/ReviewsSection'
 import { useTranslate } from '@/utils/translate/translate'
 
 export default function HomePage() {
@@ -142,6 +143,7 @@ export default function HomePage() {
         </div>
       </section>
 
+      <ReviewsSection />
       <ContactSection />
     </div>
   )

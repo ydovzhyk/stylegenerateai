@@ -6,6 +6,7 @@ import {
   Palette,
   PenLine,
   Sparkles,
+  Stamp,
   UserRound,
   WandSparkles,
 } from 'lucide-react'
@@ -60,6 +61,19 @@ export const PHOTO_LAB_MODES = [
       'Example: A cinematic portrait of a woman in a red coat under neon rain, shallow depth of field, photorealistic.',
     uploadHint:
       'Prompt required. Photos are optional - none, Main photo, or Main + Other photos.',
+  },
+  {
+    id: 'id_style_photo',
+    title: 'ID-Style Photo',
+    label: 'Passport / visa / ID look',
+    description:
+      'Turn a clear face photo into an official-style ID portrait. Name the country and document or service, then generate.',
+    icon: Stamp,
+    accent: 'from-slate-300/20 to-primary/25',
+    promptPlaceholder:
+      'Example: Japan visa photo. Or: Ukraine passport photo, dark navy jacket.',
+    uploadHint:
+      'Upload a clear face photo facing the camera. Name the country and document or service in the user prompt.',
   },
   {
     id: 'identity_transfer',

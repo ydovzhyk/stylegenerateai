@@ -21,6 +21,8 @@ Architecture: modular, scalable, production-oriented
 npm run dev
 npm run dev:clean
 
+Agent docs: open the backend sibling and read `../stylegenerateai-backend/docs/ONBOARDING.md`. This repo’s `docs/README.md` is only a pointer.
+
 📜 License
 Proprietary — All Rights Reserved (see LICENSE).
 Viewing this repository for personal evaluation is allowed; copying or

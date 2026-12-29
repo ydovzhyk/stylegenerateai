@@ -116,6 +116,7 @@ const Input = forwardRef(function Input(
     placeholder,
     className,
     inputClassName,
+    frameClassName,
     labelClassName,
     helpClassName,
     as = 'input',
@@ -365,6 +366,7 @@ const Input = forwardRef(function Input(
           'relative',
           as === 'textarea' && 'textarea-dark-frame',
           as === 'textarea' && showErrorState && 'is-invalid',
+          frameClassName,
         )}
       >
         {hasLeftIcon ? (

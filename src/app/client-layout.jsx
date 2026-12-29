@@ -14,7 +14,7 @@ import Link from 'next/link'
 import { useSelector } from 'react-redux'
 import Logo from '../components/shared/logo/Logo'
 
-const ClientLayout = ({ children }) => {
+const ClientLayout = ({ children, onTheWallEnabled = false }) => {
   const isAuthenticated = useSelector(getLogin)
   const user = useSelector(getUser)
 
@@ -24,7 +24,7 @@ const ClientLayout = ({ children }) => {
     { href: '/photo-lab', label: 'Photo Lab' },
     { href: '/imagine', label: 'Imagine' },
     { href: '/animate', label: 'Animate' },
-    { href: '/on-the-wall', label: 'On the Wall' },
+    ...(onTheWallEnabled ? [{ href: '/on-the-wall', label: 'On the Wall' }] : []),
     { href: '/pricing', label: 'Pricing' },
   ]
 
@@ -35,6 +35,7 @@ const ClientLayout = ({ children }) => {
     { href: '/animate-preview', label: 'Animate Preview' },
     { href: '/cost-report', label: 'Cost Report' },
     { href: '/error-logs', label: 'Error Logs' },
+    { href: '/review-moderation', label: 'Reviews' },
     { href: '/generation-load', label: 'Generation Load' },
   ]
 
@@ -82,7 +83,7 @@ const ClientLayout = ({ children }) => {
 
       <SiteFooter />
       <ScrollToTopButton />
-      <AssistantWidget />
+      <AssistantWidget onTheWallEnabled={onTheWallEnabled} />
     </div>
   )
 }

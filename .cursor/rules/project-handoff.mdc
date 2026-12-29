@@ -1,0 +1,20 @@
+---
+description: Read canonical backend docs before changing this product
+alwaysApply: true
+---
+
+# Project handoff
+
+This frontend is one half of AI Style Generator. Canonical docs: `../stylegenerateai-backend/docs/`. Local `docs/README.md` is only a pointer.
+
+Before architecture, billing, media, or product work, read:
+
+- `../stylegenerateai-backend/docs/ONBOARDING.md`
+- `../stylegenerateai-backend/docs/CURRENT_STATE.md`
+- `../stylegenerateai-backend/docs/KNOWN_ISSUES.md`
+
+Then use the matching canonical file (`ARCHITECTURE`, `FEATURES`, `INTEGRATIONS`, `DECISIONS`, `MAINTENANCE`).
+
+Keep `src/config/generation-pricing.library.json` aligned with the backend copy. Deploy FE with BE when the job contract changes.
+
+Do not commit unless asked. Do not print secrets. Export size is Standard / Premium / Print. `draft` is internal. If the sibling docs folder is missing, stop and say so.

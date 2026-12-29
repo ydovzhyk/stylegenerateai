@@ -166,7 +166,7 @@ function AssistantHintsRadios({
   )
 }
 
-export default function AssistantWidget() {
+export default function AssistantWidget({ onTheWallEnabled = false }) {
   const pathname = normalizeAssistantPath(usePathname() || '/')
   const dispatch = useDispatch()
   const openLabel = useTranslate(ASSISTANT_CONTENT.open)
@@ -453,7 +453,7 @@ export default function AssistantWidget() {
     if (pathname === '/photo-lab' && photoLabModeId) return undefined
     if (pathname === '/imagine' && imagineModeId) return undefined
 
-    const pageText = getPageBubbleText(pathname)
+    const pageText = getPageBubbleText(pathname, onTheWallEnabled)
     if (!pageText) return undefined
 
     const visibleMs =
@@ -677,7 +677,7 @@ export default function AssistantWidget() {
     if (introducedPathsRef.current.has(pathname)) return undefined
 
     introducedPathsRef.current.add(pathname)
-    const text = getDirectIntroText(pathname)
+    const text = getDirectIntroText(pathname, onTheWallEnabled)
     const timer = window.setTimeout(() => {
       pushLocalMessage(text)
     }, CHAT_SCRIPT_DELAY_MS)
@@ -774,8 +774,8 @@ export default function AssistantWidget() {
       introducedPathsRef.current.add(pathname)
       const greeting = getGreetingText(isAuthenticated ? user?.name : '')
       const intro = openedFromBubble
-        ? getIntroText(pathname)
-        : getDirectIntroText(pathname)
+        ? getIntroText(pathname, onTheWallEnabled)
+        : getDirectIntroText(pathname, onTheWallEnabled)
 
       pushLocalMessage(greeting)
 
@@ -793,10 +793,12 @@ export default function AssistantWidget() {
       if (!introducedPathsRef.current.has(pathname)) {
         introducedPathsRef.current.add(pathname)
         if (openedFromBubble && !isSettingsBubble) {
-          queued.push(bubbleText, getIntroText(pathname))
+          queued.push(bubbleText, getIntroText(pathname, onTheWallEnabled))
         } else if (hasPageIntro(pathname)) {
           queued.push(
-            openedFromBubble ? getIntroText(pathname) : getDirectIntroText(pathname),
+            openedFromBubble
+              ? getIntroText(pathname, onTheWallEnabled)
+              : getDirectIntroText(pathname, onTheWallEnabled),
           )
         }
       }

@@ -7,7 +7,7 @@ const PUBLIC_ROUTES = [
   '/photo-lab',
   '/imagine',
   '/animate',
-  '/on-the-wall',
+  ...(process.env.NODE_ENV === 'production' ? [] : ['/on-the-wall']),
   '/pricing',
   '/terms',
   '/privacy',

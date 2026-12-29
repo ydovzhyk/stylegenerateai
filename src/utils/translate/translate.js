@@ -103,7 +103,19 @@ function toLowerCaseSafe(text = '') {
 
 function toTitleCase(text = '') {
   return String(text ?? '').replace(/\p{L}[\p{L}\p{M}'’-]*/gu, (word) =>
-    capitalizeFirst(word.toLowerCase()),
+    word
+      .split('-')
+      .map((part) => {
+        if (
+          part.length > 1 &&
+          part === part.toUpperCase() &&
+          part !== part.toLowerCase()
+        ) {
+          return part
+        }
+        return capitalizeFirst(part.toLowerCase())
+      })
+      .join('-'),
   )
 }
 

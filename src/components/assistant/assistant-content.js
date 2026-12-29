@@ -45,7 +45,7 @@ export const ASSISTANT_CONTENT = {
 Here is where to go:
 
 - **Looks** - generate a photo of yourself from ready-made templates. Pick a look, upload your photo, and create.
-- **Photo Lab** - edit a photo you already have: portraits, restore, retouch, identity transfer, object removal, and quality boost.
+- **Photo Lab** - edit a photo you already have: portraits, ID-style photos, restore, retouch, identity transfer, object removal, and quality boost.
 - **Imagine** - generate a new idea: a wallpaper, a tattoo sketch, a home design, or a painting.
 - **On the Wall** - build a room visualization from wall photos, then preview artwork on it.
 - **Pricing** - plans and credits if you want more generations.
@@ -70,6 +70,7 @@ Typical choices:
 - **Restore & Colorize** - repair old, faded, or damaged pictures.
 - **Smart Edit** - Main photo + Other photos + a short required user prompt that explains the change.
 - **Free Prompt** - find yourself: create your own photo, or edit an existing one.
+- **ID-Style Photo** - official-style ID portrait for forms, badges, CVs, and document-style drafts. Sign in, upload one clear face photo, and name the country and the document or service. The mode finds that photo’s size, crop, and background. AI-generated photos may not be accepted for official identity documents, passports, visa applications, or immigration purposes.
 - **Identity Transfer** - keep a reference shot 1:1 and put your face into it.
 - **Remove Objects** - clean people or clutter out of the frame.
 - **Enhance Quality** - sharper and clearer, same scene.
@@ -80,7 +81,7 @@ Tell me which mode you picked (or want), and I will walk you through it.`,
     '/imagine': `Imagine starts from a description.
 
 - **Wallpaper** - fills the frame edge to edge. Width and height start at 0.
-  **With a reference photo:** upload the photo, leave both sizes at 0, and write only what to change. Example: replace the BMW with the latest Audi A5 and keep the dark color. The wallpaper keeps that photo's size, scene, camera, and lighting. Computer, Phone, or a typed size still sets the pixels, but the scene stays the uploaded photo. On the preview, the reference photo is on the left, the prompt sits in a frame on that photo, and the result is on the right.
+  **With a reference photo:** upload the photo, leave both sizes at 0, and write only what to change. Example: replace the BMW with the latest Audi A5 and keep the dark color. The wallpaper keeps that photo's scene and lighting. If the prompt names a device, the wallpaper uses that device screen. If no device is named, the photo keeps its size. Computer, Phone, or a typed size still sets the pixels. On the preview, the reference photo is on the left, the prompt sits in a frame on that photo, and the result is on the right.
   **Without a photo:** leave both sizes at 0. A device named in the prompt, such as a Dell XPS 16, uses its standard screen. With no device, the wallpaper is 1920×1080. Computer sets 1920×1080, Phone sets 1280×2856, or type both sizes. A short or empty idea becomes a full photographic scene. A detailed prompt is kept.
 - **Tattoo** - a clean sketch for a tattoo artist, on a plain background, not a tattoo on skin. The prompt is required. Width and height are in centimeters and start at 5 and 10. With a reference photo, choose Custom and write: "Make this same subject a clean sketch." Fine line, Stencil, Blackwork, and Symbolic restyle the idea into that technique.
 - **Home** - upload your place. A design example is optional: another house or room that shows the look you want. The result is one photo of your place in that look. Leave both the example and the prompt empty and a style is chosen for you.
@@ -135,8 +136,13 @@ export function normalizeAssistantPath(pathname) {
   return trimmed || '/'
 }
 
-export function getPageBubbleText(pathname) {
-  return ASSISTANT_CONTENT.pageBubbles[normalizeAssistantPath(pathname)] || null
+const ON_THE_WALL_INTRO_LINE =
+  '- **On the Wall** - build a room visualization from wall photos, then preview artwork on it.\n'
+
+export function getPageBubbleText(pathname, onTheWallEnabled = false) {
+  const path = normalizeAssistantPath(pathname)
+  if (path === '/on-the-wall' && !onTheWallEnabled) return null
+  return ASSISTANT_CONTENT.pageBubbles[path] || null
 }
 
 export function getGreetingText(displayName) {
@@ -151,19 +157,28 @@ export function getGreetingText(displayName) {
   return ASSISTANT_CONTENT.greetings.guest
 }
 
-export function getPageLeadText(pathname) {
+export function getPageLeadText(pathname, onTheWallEnabled = false) {
   const path = normalizeAssistantPath(pathname)
+  if (path === '/on-the-wall' && !onTheWallEnabled) {
+    return ASSISTANT_CONTENT.pageLeads['/']
+  }
   return ASSISTANT_CONTENT.pageLeads[path] || ASSISTANT_CONTENT.pageLeads['/']
 }
 
-export function getIntroText(pathname) {
+export function getIntroText(pathname, onTheWallEnabled = false) {
   const path = normalizeAssistantPath(pathname)
-  return ASSISTANT_CONTENT.intros[path] || ASSISTANT_CONTENT.intros['/']
+  const intro =
+    path === '/on-the-wall' && !onTheWallEnabled
+      ? ASSISTANT_CONTENT.intros['/']
+      : ASSISTANT_CONTENT.intros[path] || ASSISTANT_CONTENT.intros['/']
+
+  if (onTheWallEnabled) return intro
+  return intro.replace(ON_THE_WALL_INTRO_LINE, '')
 }
 
-export function getDirectIntroText(pathname) {
-  const lead = getPageLeadText(pathname)
-  const intro = getIntroText(pathname)
+export function getDirectIntroText(pathname, onTheWallEnabled = false) {
+  const lead = getPageLeadText(pathname, onTheWallEnabled)
+  const intro = getIntroText(pathname, onTheWallEnabled)
   if (!lead) return intro
   if (!intro) return lead
   return `${lead}\n\n${intro}`
@@ -266,7 +281,18 @@ Then press Generate.`,
 - Main photo → edit / use that photo as you describe
 - Main photo + up to 5 Other photos → use them only as your prompt says
 
-Then press Generate.`,
+Then press Generate.
+
+For a passport, visa, or ID-style photo, use **ID-Style Photo**. AI-generated photos may not be accepted for official identity documents, passports, visa applications, or immigration purposes.`,
+  id_style_photo: `**Your photo** - one clear face photo, facing the camera, decent light. Sign-in is required.
+
+**User prompt** - required. Name both the country and the document or service, for example Japan visa or Ukraine passport. If you write only Schengen, name the country too. You can write this yourself or use **Help with prompt**.
+
+**What the mode does** - on Generate it finds that document’s frame size, head height, eye line, crop, and background. A visa and a passport in the same country can need different sizes. The portrait is straight-on, mouth closed, no glasses, minimal makeup, hair off the forehead, cheeks, jaw, and ears.
+
+**Export size** - Standard, Premium, or Print still applies. The frame itself comes from the named document.
+
+AI-generated photos may not be accepted for official identity documents, passports, visa applications, or immigration purposes.`,
   identity_transfer: `**Photos** - upload **Reference photo** first (pose, clothes, and scene to keep 1:1), then a clear **Face photo** of you.
 
 Hairstyle comes from the reference by default. Write **Keep my hairstyle** in the user prompt to keep yours.
@@ -319,7 +345,7 @@ export function getImagineModeBubbleText(modeId) {
 }
 
 const IMAGINE_MODE_GUIDES = {
-  wallpaper: `**With a reference photo** - upload the photo, leave width and height at 0, and write only what to change. Example: replace the BMW with the latest Audi A5 and keep the dark color. The wallpaper keeps that photo's size, scene, camera, and lighting. Computer, Phone, or a typed size still sets the pixels, but the scene stays the uploaded photo. An empty prompt keeps the photograph as it is.
+  wallpaper: `**With a reference photo** - upload the photo, leave width and height at 0, and write only what to change. Example: replace the BMW with the latest Audi A5 and keep the dark color. The wallpaper keeps that photo's scene and lighting. A device named in the prompt sets the screen. If no device is named, the photo keeps its size. Computer, Phone, or a typed size still sets the pixels. An empty prompt keeps the photograph as it is, fitted to the chosen screen.
 
 **Without a photo** - leave both sizes at 0. A device named in the prompt, such as a Dell XPS 16, uses its standard screen. With no device, the wallpaper is 1920×1080. Computer sets 1920×1080. Phone sets 1280×2856. Or type both sizes.
 

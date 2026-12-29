@@ -688,7 +688,7 @@ export default function ImagineWorkspace({ mode }) {
                     </Text>
                     <InfoHint
                       placement="bottom"
-                      text="Leave both sizes at 0. A reference photo keeps its size and scene. With no photo, a device in the prompt sets the screen, or the wallpaper is 1920×1080."
+                      text="Leave both sizes at 0. A device named in the prompt sets the screen, even with a reference photo. With no device, a reference photo keeps its size, or the wallpaper is 1920×1080."
                       label="Screen size hint"
                       align="end"
                     />

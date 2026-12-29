@@ -53,27 +53,29 @@ export default function ExportSizeSelect({
 }) {
   const photoQualityOptions = useMemo(
     () =>
-      photoQualities.map((item) => {
-        const locked =
-          typeof isQualityAllowed === 'function'
-            ? !isQualityAllowed(item.id)
-            : false
-        const lockedReason =
-          typeof getOptionLockedReason === 'function'
-            ? getOptionLockedReason('photoQuality', item.id)
-            : null
+      photoQualities
+        .filter((item) => item?.id && item.id !== 'draft')
+        .map((item) => {
+          const locked =
+            typeof isQualityAllowed === 'function'
+              ? !isQualityAllowed(item.id)
+              : false
+          const lockedReason =
+            typeof getOptionLockedReason === 'function'
+              ? getOptionLockedReason('photoQuality', item.id)
+              : null
 
-        return {
-          value: item.id,
-          label: item.label,
-          description: item.description,
-          isLocked: locked,
-          isDisabled: locked,
-          lockedMessage: locked
-            ? getLockedText({ planKey, isLogin, lockedReason })
-            : '',
-        }
-      }),
+          return {
+            value: item.id,
+            label: item.label,
+            description: item.description,
+            isLocked: locked,
+            isDisabled: locked,
+            lockedMessage: locked
+              ? getLockedText({ planKey, isLogin, lockedReason })
+              : '',
+          }
+        }),
     [
       photoQualities,
       isQualityAllowed,
