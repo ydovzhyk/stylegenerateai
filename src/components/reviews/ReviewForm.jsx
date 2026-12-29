@@ -452,10 +452,10 @@ export default function ReviewForm({ onSubmitted }) {
               Original file, up to 10MB. MP4, WEBM, or MOV.
             </Text>
             {videoPreview ? (
-              <div className="relative mt-3 w-fit max-w-full self-start overflow-hidden rounded-2xl border border-white/10">
+              <div className="relative mt-3 h-40 w-fit max-w-full self-start overflow-hidden rounded-2xl border border-white/10 bg-black lg:h-32">
                 <button
                   type="button"
-                  className="block w-fit max-w-full"
+                  className="block h-full w-fit max-w-full"
                   onClick={() =>
                     openPreview({
                       src: videoPreview,
@@ -470,7 +470,7 @@ export default function ReviewForm({ onSubmitted }) {
                     src={videoPreview}
                     muted
                     playsInline
-                    className="block h-auto max-h-40 w-auto max-w-full bg-black lg:max-h-32"
+                    className="block h-full w-auto max-w-full bg-black object-contain"
                   />
                 </button>
                 <button

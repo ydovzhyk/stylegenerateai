@@ -150,7 +150,7 @@ export default function ReviewCardMedia({ review, onOpenPreview }) {
                 playsInline
                 preload="metadata"
                 onLoadedMetadata={measure}
-                className="block h-40 w-auto max-w-full bg-black lg:h-32"
+                className="block h-full w-auto max-w-full bg-black object-contain"
               />
               <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20">
                 <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/65 text-white">
