@@ -9,7 +9,7 @@ See canonical `docs/DECISIONS.md` in the backend repo.
 
 - Send the Export size and other paid options the user selected. Do not upgrade quality for better results.
 - Quote from `src/config/generation-pricing.library.json`. Keep that file aligned with the backend library.
-- Hide `draft` from Export size in local UI. Default remains `standard`. Committed `main` still lists Draft until that change is committed.
+- Hide `draft` from Export size. Default remains `standard`.
 - Current gen prices are unfinished placeholders. Do not recalculate unless asked.
 - Prompt Helper is unpaid unless the user asks to charge for it.
 - ID-Style Photo charge stays the same as Professional Portrait unless the user changes it.

@@ -8,5 +8,5 @@ alwaysApply: false
 
 - `Photo.jsx` sets `unoptimized` for remote `http(s)`, `blob:`, and `data:` sources.
 - Catalog/gallery viewing uses signed URLs. Gallery download uses the master.
-- Local uncommitted backend work encodes site preview stills as WebP (1536 / quality 86). Committed `main` stores the uploaded still.
+- Backend encodes site preview stills as WebP (1536 / quality 86).
 - If IDE browsers show black images, re-check in a normal browser before treating storage as broken.

@@ -9,6 +9,7 @@ import Button from '@/components/shared/button/Button'
 import ConfirmModal from '@/components/shared/confirm-modal/ConfirmModal'
 import ImagePreviewModal from '@/components/shared/image-preview-modal/ImagePreviewModal'
 import PromptReadMore from '@/components/shared/prompt-read-more/PromptReadMore'
+import ReviewCardMedia from './ReviewCardMedia'
 import { notifyError, notifySuccess } from '@/providers/ToastListener'
 import { getUser } from '@/store/auth/auth-selectors'
 import {
@@ -39,6 +40,7 @@ export default function ReviewsFeed({ refreshKey = 0 }) {
     src: '',
     alt: '',
     title: '',
+    mediaKind: 'image',
   })
   const [startIndex, setStartIndex] = useState(0)
   const [textModalCount, setTextModalCount] = useState(0)
@@ -121,16 +123,18 @@ export default function ReviewsFeed({ refreshKey = 0 }) {
       src: '',
       alt: '',
       title: '',
+      mediaKind: 'image',
     })
   }, [])
 
-  const openPreview = useCallback(({ src, alt, title }) => {
+  const openPreview = useCallback(({ src, alt, title, mediaKind = 'image' }) => {
     if (!src) return
     setPreviewModal({
       open: true,
       src,
       alt,
       title,
+      mediaKind,
     })
   }, [])
 
@@ -232,40 +236,7 @@ export default function ReviewsFeed({ refreshKey = 0 }) {
               onOpenChange={handleTextModalOpenChange}
             />
 
-            {review.photos?.length ? (
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-                {review.photos.map((photo, index) => (
-                  <button
-                    key={`${review.id}-photo-${index}`}
-                    type="button"
-                    className="relative h-40 w-full overflow-hidden rounded-xl border border-white/10"
-                    onClick={() =>
-                      openPreview({
-                        src: photo.url,
-                        alt: `${review.displayName || 'Review'} photo ${index + 1}`,
-                        title: `${review.displayName || 'Review'} photo ${index + 1}`,
-                      })
-                    }
-                    aria-label={`Open review photo ${index + 1}`}
-                  >
-                    <Photo
-                      src={photo.url}
-                      alt={`Review photo ${index + 1}`}
-                      fill
-                      className="object-cover object-[50%_8%]"
-                    />
-                  </button>
-                ))}
-              </div>
-            ) : null}
-
-            {review.video?.url ? (
-              <video
-                src={review.video.url}
-                controls
-                className="max-h-56 w-full rounded-2xl bg-black"
-              />
-            ) : null}
+            <ReviewCardMedia review={review} onOpenPreview={openPreview} />
           </article>
         ))}
       </div>
@@ -289,6 +260,7 @@ export default function ReviewsFeed({ refreshKey = 0 }) {
         src={previewModal.src}
         alt={previewModal.alt}
         title={previewModal.title}
+        mediaKind={previewModal.mediaKind}
       />
     </div>
   )
