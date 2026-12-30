@@ -23,7 +23,7 @@ export default function ImagineModes({ modes, selectedModeId, onSelectMode }) {
         </Text>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {modes.map((mode) => {
           const Icon = mode.icon
           const active = selectedModeId === mode.id

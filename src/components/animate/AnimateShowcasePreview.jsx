@@ -732,7 +732,7 @@ export default function AnimateShowcasePreview() {
 
             <div
               ref={videoFrameRef}
-              className="group relative min-h-0 w-full flex-1 overflow-hidden rounded-[22px] border border-white/10 bg-[radial-gradient(circle_at_30%_20%,rgba(124,92,255,0.28),transparent_55%),linear-gradient(180deg,rgba(20,23,32,0.92),rgba(10,12,18,0.96))]"
+              className="group relative aspect-[4/5] w-full overflow-hidden rounded-[22px] border border-white/10 bg-[radial-gradient(circle_at_30%_20%,rgba(124,92,255,0.28),transparent_55%),linear-gradient(180deg,rgba(20,23,32,0.92),rgba(10,12,18,0.96))] sm:aspect-auto sm:min-h-0 sm:flex-1"
             >
               {hasVideo ? (
                 <>

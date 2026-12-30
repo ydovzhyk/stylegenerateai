@@ -28,7 +28,7 @@ export default function ContactSection() {
         </Text>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(320px,0.95fr)] lg:items-stretch">
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-stretch">
         <ContactForm />
 
         <div className="gradient-border-card relative h-full p-5 sm:p-6">
